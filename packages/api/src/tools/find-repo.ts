@@ -34,12 +34,22 @@
  * README/description fit. The ranker handles the volume; the agent
  * handles the judgement.
  */
-import type {
-  AgentRepository,
-  EmbeddingService,
-  LearnedSkillRepository,
+import {
+  clampLimit,
+  type AgentRepository,
+  type EmbeddingService,
+  type LearnedSkillRepository,
 } from "@beevibe/core";
 import type { AgentTool, AgentToolResult } from "./types.js";
+
+/**
+ * Candidate-count bounds for the ranker. Exported because
+ * `routes/find-repo.ts` is an HTTP wrapper over this same handler and
+ * clamps the query param before calling it — the two clamps have to
+ * agree or the REST surface advertises a cap the tool then re-clamps.
+ */
+export const FIND_REPO_DEFAULT_LIMIT = 5;
+export const FIND_REPO_MAX_LIMIT = 10;
 
 /**
  * Data layer URLs — all live in the public `beevibe-ai/beevibe-capabilities`
@@ -86,7 +96,7 @@ const FIND_REPO_SCHEMA = {
     },
     limit: {
       type: "number",
-      description: "Max candidates to return (default 5, capped at 10).",
+      description: `Max candidates to return (default ${FIND_REPO_DEFAULT_LIMIT}, capped at ${FIND_REPO_MAX_LIMIT}).`,
     },
   },
   required: ["goal"],
@@ -317,8 +327,10 @@ async function findRepoHandler(
       isError: true,
     };
   }
-  const limitRaw = typeof input.limit === "number" ? input.limit : 5;
-  const limit = Math.min(10, Math.max(1, Math.floor(limitRaw)));
+  const limit = clampLimit(typeof input.limit === "number" ? input.limit : undefined, {
+    fallback: FIND_REPO_DEFAULT_LIMIT,
+    max: FIND_REPO_MAX_LIMIT,
+  });
 
   // Resolve the agent's owner so we can scope learned-skill lookups.
   const agent = await services.agentRepo.findById(ctx.agentId);

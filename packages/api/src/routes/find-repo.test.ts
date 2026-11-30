@@ -20,7 +20,13 @@ const { findRepoHandler, createFindRepoTool } = vi.hoisted(() => {
   };
 });
 
-vi.mock("../tools/find-repo.js", () => ({ createFindRepoTool }));
+// Only the tool factory is stubbed. The rest of the module comes through
+// verbatim so the route reads the real FIND_REPO_{DEFAULT,MAX}_LIMIT —
+// the bounds asserted below are the ranker's own, not a copy of them.
+vi.mock("../tools/find-repo.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../tools/find-repo.js")>()),
+  createFindRepoTool,
+}));
 
 const PERSON = "per_alice";
 const humanCaller = { source: "human", personId: PERSON };
