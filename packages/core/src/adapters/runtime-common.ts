@@ -1,5 +1,10 @@
 import { tmpdir } from "node:os";
-import type { RuntimeContext, RuntimeHealth, RuntimeResult } from "../ports/runtime.js";
+import type {
+  RuntimeContext,
+  RuntimeHealth,
+  RuntimeResult,
+  RuntimeStep,
+} from "../ports/runtime.js";
 import { type CliProcessResult, runCliProcess } from "./claude-code/spawn.js";
 
 /**
@@ -207,4 +212,118 @@ export function finalizeCliResult(
     exit_code: result.exitCode,
     ...(stderrTail ? { stderr: stderrTail } : {}),
   };
+}
+
+/**
+ * Everything a CLI runtime's `execute()` does besides deciding what to
+ * run and how to read the result.
+ *
+ * All three adapters' `execute()` bodies ended with the same nine steps
+ * in the same order — build the env, accumulate NDJSON events while
+ * forwarding live steps, spawn, flush the line buffer, warn on
+ * truncation, short-circuit an abort, then merge process metadata into
+ * the parsed result. Only the pieces named below ever differed, and
+ * jscpd flagged the codex/opencode copies as a literal 12-line clone.
+ * One wrong order here (flushing after `warnIfTruncated`, forgetting the
+ * abort check) is a silently dropped last event or a cancelled session
+ * reported as a failure, which is the kind of bug that only shows up in
+ * one of three copies.
+ */
+export interface CliSessionSpec<E> {
+  /** Prefix for the truncation warning, e.g. `"CodexRuntime"`. */
+  runtimeTag: string;
+  command: string;
+  args: string[];
+  cwd: string;
+  /**
+   * Fed to the CLI over stdin. Claude Code pipes the intent this way
+   * (`--print -`); codex and opencode pass the prompt on argv, so they
+   * leave this unset.
+   */
+  stdin?: string;
+  /**
+   * Deleted from the inherited environment before `context.env` is
+   * layered on, so a variable the executor happens to hold can't leak
+   * into the subprocess and override its own credentials. Each runtime
+   * strips a different set — see `ANTHROPIC_AUTH_VARS` (claude) and
+   * `OPENAI_AUTH_VARS` (codex); opencode strips nothing, because it
+   * depends on the provider keys to know where to route.
+   */
+  stripEnv?: readonly string[];
+  /**
+   * Extra variables applied *after* `context.env`, for values the
+   * runtime derives itself rather than receiving from the caller —
+   * codex's `BEEVIBE_AGENT_API_KEY`, which comes from its
+   * `prepareWorkspace` handoff, not from the session.
+   */
+  env?: Record<string, string | undefined>;
+  /** One NDJSON line → a provider event, or `null` to skip the line. */
+  parseLine: (line: string) => E | null;
+  /** A provider event → the live transcript steps it implies. */
+  extractSteps: (event: E) => readonly RuntimeStep[];
+  /**
+   * The collected events → a `RuntimeResult`. Not called on the abort
+   * path, so it never has to recognize a cancellation.
+   */
+  parseResult: (events: E[], exitCode: number | null) => RuntimeResult;
+  /**
+   * Best-effort teardown, run after the process settles on every path
+   * (abort included) and after `parseResult`, so a spec whose result
+   * depends on a scratch file can still read it. Codex uses this to
+   * delete the `--output-last-message` file it leaves behind.
+   */
+  cleanup?: () => void;
+}
+
+/**
+ * Run one CLI session end to end and map it to a `RuntimeResult`.
+ *
+ * Events are parsed incrementally as lines arrive rather than from a
+ * re-scan of stdout after close — that is what makes `onStep` live — and
+ * the trailing partial line is flushed once the process settles, for a
+ * stream that ends without a final newline.
+ */
+export async function runCliSession<E>(
+  context: RuntimeContext,
+  spec: CliSessionSpec<E>,
+): Promise<RuntimeResult> {
+  const env: Record<string, string | undefined> = { ...process.env };
+  for (const key of spec.stripEnv ?? []) delete env[key];
+  if (context.env) Object.assign(env, context.env);
+  if (spec.env) Object.assign(env, spec.env);
+
+  const events: E[] = [];
+  const handleLine = (line: string): void => {
+    const event = spec.parseLine(line);
+    if (!event) return;
+    events.push(event);
+    if (!context.onStep) return;
+    for (const step of spec.extractSteps(event)) context.onStep(step);
+  };
+  const stdout = createStdoutLineReader(handleLine);
+
+  const result = await runCliProcess({
+    command: spec.command,
+    args: spec.args,
+    cwd: spec.cwd,
+    env,
+    stdin: spec.stdin,
+    abortSignal: context.abort_signal,
+    onSpawn: ({ pid, process_group_id }) => {
+      context.onSpawn?.({ process_pid: pid, process_group_id });
+    },
+    onLog: stdout.onLog,
+  });
+
+  // Flush any final partial line (stream without trailing \n).
+  stdout.flush();
+
+  warnIfTruncated(spec.runtimeTag, result);
+
+  try {
+    if (result.aborted) return cancelledResult(result);
+    return finalizeCliResult(spec.parseResult(events, result.exitCode), result);
+  } finally {
+    spec.cleanup?.();
+  }
 }
