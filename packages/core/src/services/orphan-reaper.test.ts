@@ -5,37 +5,33 @@ import type { SessionRepository } from "../ports/session-repo.js";
 import type { TaskRepository } from "../ports/task-repo.js";
 import type { DispatchService } from "./dispatch-service.js";
 import { DaemonOrphanReaper } from "./orphan-reaper.js";
+import { makeSession as baseSession, makeTask as baseTask } from "../test-fixtures.js";
 
 const FIXED_NOW = new Date("2026-05-09T00:00:00Z");
 
-function fakeSession(overrides: Partial<Session> = {}): Session {
-  return {
+const fakeSession = (overrides: Partial<Session> = {}): Session =>
+  baseSession({
     id: "sess_orphan",
     agent_id: "agent_a",
     task_id: "task_t",
-    type: "task",
     status: "running",
     intent: "do",
     created_at: FIXED_NOW,
     runtime_id: "rt_dead",
     ...overrides,
-  };
-}
+  });
 
-function fakeTask(overrides: Partial<Task> = {}): Task {
-  return {
+const fakeTask = (overrides: Partial<Task> = {}): Task =>
+  baseTask({
     id: "task_t",
     title: "Do thing",
     status: "in_progress",
-    priority: "medium",
     creator_id: "person_owner",
-    creator_type: "person",
     assignee_id: "agent_a",
     created_at: FIXED_NOW,
     updated_at: FIXED_NOW,
     ...overrides,
-  };
-}
+  });
 
 let sessionRepo: SessionRepository;
 let taskRepo: TaskRepository;

@@ -13,6 +13,7 @@ import type {
   SessionSearchMsg,
   SessionSearchMsgKind,
 } from "../../domain/session-search.js";
+import { clampLimit } from "../../domain/limits.js";
 import type {
   SessionSearchRepository,
   SessionSearchScope,
@@ -157,7 +158,10 @@ export class PostgresSessionSearchRepository implements SessionSearchRepository 
       return { kind: "discover", query: req.query, hits: [], lineages_searched: 0 };
     }
 
-    const limit = clamp(req.limit ?? DISCOVER_DEFAULT_LIMIT, 1, DISCOVER_MAX_LIMIT);
+    const limit = clampLimit(req.limit, {
+      fallback: DISCOVER_DEFAULT_LIMIT,
+      max: DISCOVER_MAX_LIMIT,
+    });
     const sort = req.sort;
     const rawLimit = Math.max(FTS_RAW_LIMIT, limit * 5);
 
@@ -257,7 +261,10 @@ export class PostgresSessionSearchRepository implements SessionSearchRepository 
     const lineageKey = meta.conversation_id ?? meta.session_id;
     if (scope.exclude_lineage_keys.includes(lineageKey)) return null;
 
-    const window = clamp(req.window ?? SCROLL_DEFAULT_WINDOW, 1, SCROLL_MAX_WINDOW);
+    const window = clampLimit(req.window, {
+      fallback: SCROLL_DEFAULT_WINDOW,
+      max: SCROLL_MAX_WINDOW,
+    });
     const anchorId = req.around_message_id;
 
     const all = await this.getLineageMessages(lineageKey);
@@ -308,7 +315,10 @@ export class PostgresSessionSearchRepository implements SessionSearchRepository 
 
   async browse(req: BrowseRequest, scope: SessionSearchScope): Promise<BrowseResult> {
     if (scope.agent_ids.length === 0) return { kind: "browse", sessions: [] };
-    const limit = clamp(req.limit ?? BROWSE_DEFAULT_LIMIT, 1, BROWSE_MAX_LIMIT);
+    const limit = clampLimit(req.limit, {
+      fallback: BROWSE_DEFAULT_LIMIT,
+      max: BROWSE_MAX_LIMIT,
+    });
 
     const params: unknown[] = [scope.agent_ids];
     let idx = 2;
@@ -456,7 +466,3 @@ function sortToOrderBy(sort: "newest" | "oldest" | undefined): string {
   return "rank DESC, match_created_at DESC";
 }
 
-function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.max(min, Math.min(max, Math.floor(value)));
-}

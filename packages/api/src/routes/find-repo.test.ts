@@ -8,9 +8,10 @@
  * and the error mapping around the tool call.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import express, { type RequestHandler } from "express";
+import express from "express";
 import request from "supertest";
 import { createFindRepoRouter } from "./find-repo.js";
+import { callerAs } from "./test-helpers.js";
 
 const { findRepoHandler, createFindRepoTool } = vi.hoisted(() => {
   const findRepoHandler = vi.fn();
@@ -20,17 +21,17 @@ const { findRepoHandler, createFindRepoTool } = vi.hoisted(() => {
   };
 });
 
-vi.mock("../tools/find-repo.js", () => ({ createFindRepoTool }));
+// Only the tool factory is stubbed. The rest of the module comes through
+// verbatim so the route reads the real FIND_REPO_{DEFAULT,MAX}_LIMIT —
+// the bounds asserted below are the ranker's own, not a copy of them.
+vi.mock("../tools/find-repo.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../tools/find-repo.js")>()),
+  createFindRepoTool,
+}));
 
 const PERSON = "per_alice";
 const humanCaller = { source: "human", personId: PERSON };
 
-function callerAs(caller: unknown): RequestHandler {
-  return (req, _res, next) => {
-    if (caller !== null) (req as { caller?: unknown }).caller = caller;
-    next();
-  };
-}
 
 function makeApp(caller: unknown = humanCaller) {
   const agentFindTopLevel = vi.fn();

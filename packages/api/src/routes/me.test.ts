@@ -19,6 +19,8 @@ import type {
   RuntimeRegistry,
 } from "@beevibe/core";
 import { createMeRouter } from "./me.js";
+import { makeStubAuth } from "./test-helpers.js";
+import { makeAgent as baseAgent, makePerson as basePerson } from "@beevibe/core/test-fixtures";
 
 const PERSON = "person_1";
 
@@ -50,8 +52,8 @@ function makeAgentRepo(): AgentRepository {
   };
 }
 
-function fakePerson(overrides: Partial<Person> = {}): Person {
-  return {
+const fakePerson = (overrides: Partial<Person> = {}): Person =>
+  basePerson({
     id: PERSON,
     name: "Ada",
     email: "ada@example.com",
@@ -59,21 +61,18 @@ function fakePerson(overrides: Partial<Person> = {}): Person {
     created_at: new Date("2026-04-01"),
     updated_at: new Date("2026-04-01"),
     ...overrides,
-  };
-}
+  });
 
-function fakeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const fakeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: "agent_a",
     name: "Ada's team",
     owner_id: PERSON,
     hierarchy_level: "team",
-    runtime_config: { type: "claude" },
     created_at: new Date("2026-04-01"),
     updated_at: new Date("2026-04-01"),
     ...overrides,
-  };
-}
+  });
 
 /** A registry carrying only the `healthCheck` the route actually calls. */
 function makeRegistry(
@@ -91,21 +90,7 @@ function makeEmbed(impl: () => Promise<number[]>): EmbeddingService {
   } as unknown as EmbeddingService;
 }
 
-function stubAuth(source: "human" | "agent" | "none" = "human") {
-  return (req: express.Request, _res: express.Response, next: express.NextFunction) => {
-    if (source === "human") {
-      req.caller = {
-        source: "human",
-        agentId: "agent_a",
-        hierarchyLevel: "team",
-        personId: PERSON,
-      };
-    } else if (source === "agent") {
-      req.caller = { source: "agent", agentId: "agent_a", hierarchyLevel: "ic" };
-    }
-    next();
-  };
-}
+const stubAuth = makeStubAuth({ agentId: "agent_a", personId: PERSON });
 
 interface AppOpts {
   personRepo?: PersonRepository;

@@ -252,6 +252,50 @@ touching it.
 | `SkillOutcomeRepository.listBySkill` / `.statsForSkill`, `AgentProvisionEventRepository.listByParent` | Uncalled **read** halves of audit trails whose write side is live and accumulating rows (`skill_outcome` via `recordCapabilityOutcome`, `agent_provision_event` via `create_subordinate_agent`). Same call as the promotion repo below — the consumers (discovery-ranker feedback, agents-page audit panel) are unbuilt, not removed. Deleting the queries makes finishing them harder. |
 | `PostgresMemoryPromotionEventRepository` | Never constructed — `bootstrap.ts` builds the MemoryAgent without `promotionEventRepo`, so the M8.D promotion audit log never writes even though the port, the service branch, its tests and the read-side `views/promotions.ts` all exist. That's **unfinished wiring, not dead code**; deleting the adapter makes finishing it harder. |
 
+## Shared helpers: reach for these before writing a fourth copy
+
+Repeated shapes have been consolidated into a handful of modules. Check
+here before hand-rolling one — most of these existed in 3-14 copies
+before they were unified, and the copies had drifted.
+
+| Need | Use | Not |
+| --- | --- | --- |
+| Clamp a caller-supplied `limit` / window | `clampLimit` (`@beevibe/core` / `domain/limits.ts`) | a local `Math.min(Math.max(...))` nest |
+| Run a CLI subprocess runtime end to end | `runCliSession` (`core/src/adapters/runtime-common.ts`) | re-spelling the env → line-reader → spawn → flush → abort → finalize sequence |
+| 400/403/404/500 envelopes in a route | `routes/http-errors.ts` (`requireParam`, `invalidBody`, `requireNullableString`, `loadOwned`, `makeErrorHandler`) | inline `res.status(...).json(...)` |
+| MCP tool error envelope | `tools/errors.ts` (`toolError`, `toolErrorFromThrown`) | a private `errResult` / `asError` |
+| Display formatters (`short_id`, durations, relative time) | `@beevibe/core/domain/format` | a parallel copy in `api/src/views` or `web/lib` |
+| A domain entity in a test | `@beevibe/core/test-fixtures` (`makeAgent`, `makeSession`, `makeTask`, `makePerson`, `makeDaemon`) | a local 11-line builder |
+| A fake auth middleware in a route test | `routes/test-helpers.ts` (`makeStubAuth`, `callerAs`) | a local `stubAuth` |
+| A mock `Pool` in a view test | `views/test-helpers.ts` (`makeMockPool`) | a local `makePool` |
+| A real Postgres pool in an integration test | `@beevibe/core/test-helpers` (`createTestPool`, `truncateAll`, `seedPinnedRuntime`) | — |
+
+Two things to know about the test modules:
+
+- `@beevibe/core/test-fixtures` is **separate from** `@beevibe/core/test-helpers`
+  on purpose. The latter imports `pg` and `dotenv` at module load for the
+  integration pool; the fixtures are plain object literals, so a unit test
+  can use them without a database driver in its module graph.
+- A call site that needs its own defaults wraps the shared builder in one
+  line rather than restating the field list:
+  ```ts
+  const fakeAgent = (o: Partial<Agent> = {}): Agent =>
+    makeAgent({ id: AGENT, hierarchy_level: "team", ...o });
+  ```
+
+Note that `packages/core/tsconfig.json` excludes `**/*.test.ts`, so core's
+test files are **not typechecked** — a fixture there can omit a required
+field and still run. `packages/api` does typecheck its tests.
+
+### Near-duplicates deliberately left alone
+
+| Pair | Why they stay separate |
+| --- | --- |
+| `adapters/{anthropic,openai}/llm-provider.ts` | Same `LlmProvider` shape, but the bodies are each SDK's own request/response types. Only the constructor's key-resolution is really shared; parameterizing the rest would mean a layer of indirection over two 90-line files. |
+| `adapters/*/stream-json.ts` | The event schemas are genuinely different per provider. `runtime-common.ts` says so explicitly — only the scaffolding around them is shared. |
+| `rows[0] ? mapRow(rows[0]) : undefined` (22×) and `rows.map(mapRow)` (42×) in `adapters/postgres` | A two-line idiom whose `pool.query` call is the interesting part. `pg-helpers.ts` covers the cases with real logic (`findRowById`, `updateRowById`, `buildPatchClause`); wrapping the rest would hide the SQL. |
+| `app/(authed)/**/loading.tsx` (5×) | All five share a `flex-1 overflow-auto` / `max-w-5xl mx-auto px-6 py-8` wrapper, but the skeleton inside each one is meant to trace that page's real layout. A shared wrapper would save two lines and make the skeletons harder to keep honest. |
+
 ## Deploying
 
 ```bash

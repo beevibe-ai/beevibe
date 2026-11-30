@@ -16,6 +16,7 @@ import type {
   SessionEventRepository,
 } from "@beevibe/core";
 import { createRepoRunsRouter } from "./repo-runs.js";
+import { makeStubAuth } from "./test-helpers.js";
 
 // ── Fakes ────────────────────────────────────────────────────────────────
 
@@ -60,26 +61,7 @@ function makeSessionEventRepo(): SessionEventRepository {
   return { append: vi.fn(), listBySession: vi.fn() };
 }
 
-/**
- * Stand-in for `createAuthMiddleware`. The real one resolves a bv_ token
- * against Postgres; these tests only care that handlers see the caller
- * shape `requireHuman` gates on, so the source is set per-app.
- */
-function stubAuth(source: "human" | "agent" | "none" = "human") {
-  return (req: express.Request, _res: express.Response, next: express.NextFunction) => {
-    if (source === "human") {
-      req.caller = {
-        source: "human",
-        agentId: "agent_a",
-        hierarchyLevel: "team",
-        personId: PERSON,
-      };
-    } else if (source === "agent") {
-      req.caller = { source: "agent", agentId: "agent_a", hierarchyLevel: "ic" };
-    }
-    next();
-  };
-}
+const stubAuth = makeStubAuth({ agentId: "agent_a", personId: PERSON });
 
 function makeApp(
   repoRunRepo: RepoRunRepository,

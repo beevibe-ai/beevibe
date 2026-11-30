@@ -3,20 +3,19 @@ import type { Session, SessionEvent } from "../domain/session.js";
 import type { WorkProduct, WorkProductListItem } from "../domain/work-product.js";
 import type { LearnedSkill } from "../domain/repo-run.js";
 import { getReferencedRepos, type ReferencedReposDeps } from "./referenced-repos.js";
+import { makeSession as baseSession } from "../test-fixtures.js";
 
 const NOW = new Date("2026-05-19T00:00:00Z");
 
-function makeSession(id: string, taskId: string): Session {
-  return {
+const makeSession = (id: string, taskId: string): Session =>
+  baseSession({
     id,
     agent_id: "agent_x",
     task_id: taskId,
-    type: "task",
     status: "succeeded",
     intent: "audit",
     created_at: NOW,
-  };
-}
+  });
 
 function makeEvent(sessionId: string, content: string, kind: SessionEvent["kind"] = "tool_call"): SessionEvent {
   return {

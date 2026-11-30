@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Agent, AgentRepository } from "@beevibe/core";
 import type { MemoryAgent } from "@beevibe/core/services/memory";
 import { buildInstructions } from "./instructions.js";
+import { makeAgent as baseAgent } from "@beevibe/core/test-fixtures";
 
 function fakeMemoryAgent(opts: {
   coreOnlySystemPrompt?: string;
@@ -24,27 +25,25 @@ function fakeMemoryAgent(opts: {
   };
 }
 
-function fakeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+// `parent_id`, `display_name`, `api_key_revoked_at` and
+// `onboarding_completed_at` are not fields on Agent — stale column names
+// the `as unknown as Agent` cast was hiding. Nothing under test reads
+// them, so they are dropped rather than carried into the shared builder.
+const fakeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: "agent_b",
     owner_id: "p1",
-    parent_id: null,
     hierarchy_level: "team",
     name: "team-agent",
-    display_name: "Alice's team",
     api_key: "bv_a_xxx",
-    api_key_revoked_at: null,
-    onboarding_completed_at: new Date(),
     runtime_config: {
       type: "claude",
       system_prompt_addition: "<agent_baseline>persona stuff</agent_baseline>",
     },
     created_at: new Date(),
     updated_at: new Date(),
-    archived_at: null,
     ...overrides,
-  } as unknown as Agent;
-}
+  });
 
 function fakeAgentRepo(opts: {
   agent?: Agent | undefined;

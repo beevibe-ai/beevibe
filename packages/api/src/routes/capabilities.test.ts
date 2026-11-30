@@ -8,9 +8,10 @@
  * validation + error mapping on `POST /use`.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import express, { json, type RequestHandler } from "express";
+import express, { json } from "express";
 import request from "supertest";
 import { createCapabilitiesRouter } from "./capabilities.js";
+import { callerAs } from "./test-helpers.js";
 
 const { getReferencedRepos, useRepoHandler, createUseRepoTool } = vi.hoisted(() => {
   const useRepoHandler = vi.fn();
@@ -31,12 +32,6 @@ const PERSON = "per_alice";
  * `null` leaves `req.caller` unset, standing in for an unauthenticated
  * request that somehow reached the router.
  */
-function callerAs(caller: unknown): RequestHandler {
-  return (req, _res, next) => {
-    if (caller !== null) (req as { caller?: unknown }).caller = caller;
-    next();
-  };
-}
 
 const humanCaller = { source: "human", personId: PERSON };
 const agentCaller = { source: "agent", personId: PERSON, agentId: "agt_1" };

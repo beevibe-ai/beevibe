@@ -34,6 +34,8 @@ import type {
   WorkspaceManager,
 } from "@beevibe/core";
 import type { MemoryAgent } from "@beevibe/core/services/memory";
+import { makeStubAuth } from "./test-helpers.js";
+import { makeAgent as baseAgent, makeSession as baseSession } from "@beevibe/core/test-fixtures";
 
 // ── AgentSession stub ────────────────────────────────────────────────────
 // `runMentionedAgents` news up an AgentSession and calls `.run()`. Mock
@@ -60,18 +62,16 @@ const { createRoomRouter, resolveAddressees } = await import("./room.js");
 const PERSON = "person_alice";
 const TEAM_AGENT = "agent_alicesteam";
 
-function fakeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const fakeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: TEAM_AGENT,
     name: "Alice's Team",
     owner_id: PERSON,
     hierarchy_level: "team",
-    runtime_config: { type: "claude" },
     created_at: new Date("2026-01-01T00:00:00Z"),
     updated_at: new Date("2026-01-01T00:00:00Z"),
     ...overrides,
-  };
-}
+  });
 
 function fakeRoom(overrides: Partial<Room> = {}): Room {
   return {
@@ -106,18 +106,15 @@ function fakeMember(overrides: Partial<RoomMember> = {}): RoomMember {
   };
 }
 
-function fakeSession(overrides: Partial<Session> = {}): Session {
-  return {
-    id: "sess_1",
+const fakeSession = (overrides: Partial<Session> = {}): Session =>
+  baseSession({
     agent_id: TEAM_AGENT,
     type: "chat",
     status: "running",
     intent: "hi",
     created_at: new Date("2026-01-02T00:00:00Z"),
-    updated_at: new Date("2026-01-02T00:00:00Z"),
     ...overrides,
-  } as Session;
-}
+  });
 
 function fakeEvent(overrides: Partial<SessionEvent> = {}): SessionEvent {
   return {
@@ -202,26 +199,7 @@ function makePorts(overrides: Partial<Ports> = {}): Ports {
   };
 }
 
-/**
- * Stand-in for `createAuthMiddleware`. The real one resolves a bv_ token
- * against Postgres; these tests only care about the caller shape
- * `requireHuman` gates on, so the source is set per-app.
- */
-function stubAuth(source: "human" | "agent" | "none") {
-  return (req: express.Request, _res: express.Response, next: express.NextFunction) => {
-    if (source === "human") {
-      req.caller = {
-        source: "human",
-        agentId: TEAM_AGENT,
-        hierarchyLevel: "team",
-        personId: PERSON,
-      };
-    } else if (source === "agent") {
-      req.caller = { source: "agent", agentId: TEAM_AGENT, hierarchyLevel: "ic" };
-    }
-    next();
-  };
-}
+const stubAuth = makeStubAuth({ agentId: TEAM_AGENT, personId: PERSON });
 
 function makeApp(ports: Ports, source: "human" | "agent" | "none" = "human") {
   const app = express();

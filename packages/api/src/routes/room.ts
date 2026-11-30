@@ -20,7 +20,7 @@
  * turn run sequentially.
  */
 
-import { Router, type RequestHandler } from "express";
+import { Router, type RequestHandler, type Response } from "express";
 import {
   AgentSession,
   type AgentSessionDeps,
@@ -184,6 +184,46 @@ export function createRoomRouter(deps: RoomRoutesDeps): Router {
   const router = Router();
   router.use(deps.authMiddleware);
 
+  /**
+   * Gate a handler on the caller being a member of the room, 404-ing
+   * when they aren't. Three handlers (detail, invite, message) had the
+   * check inline, which is three chances to omit it — and omitting it
+   * reads another tenant's room, so it is worth having one copy that
+   * cannot be half-written. Same reasoning as `loadOwned` in
+   * http-errors.ts.
+   *
+   * Answers a non-member with 404 rather than 403 deliberately: a 403
+   * would confirm that the room id exists.
+   *
+   * Takes `roomId` and `personId` already narrowed by the handler rather
+   * than re-reading them off `req`, which is what keeps it free of the
+   * `string | string[]` params cast and the `ResolvedCaller` union.
+   *
+   * Returns false after responding, so the caller's next line is
+   * `if (!(await requireMembership(...))) return;`.
+   */
+  async function requireMembership(
+    res: Response,
+    roomId: string,
+    personId: string,
+  ): Promise<boolean> {
+    if (await deps.roomRepo.isMember(roomId, personId)) return true;
+    res.status(404).json({ error: "room_not_found" });
+    return false;
+  }
+
+  /**
+   * Put a person's primary team agent in the room alongside them.
+   *
+   * Every path that adds a person — create, join, invite — does this, so
+   * that a room always has an agent to talk to. A person with no team
+   * agent yet is fine and simply adds nobody.
+   */
+  async function addTeamAgent(roomId: string, personId: string): Promise<void> {
+    const team = await deps.agentRepo.findTopLevelForOwner(personId);
+    if (team) await deps.roomRepo.addAgentMember(roomId, team.id);
+  }
+
   // ── Create ─────────────────────────────────────────────────────────────
   router.post("/", async (req, res) => {
     if (!requireHuman(req, res)) return;
@@ -194,14 +234,13 @@ export function createRoomRouter(deps: RoomRoutesDeps): Router {
         res.status(400).json({ error: "name_required" });
         return;
       }
-      const team = await deps.agentRepo.findTopLevelForOwner(req.caller.personId);
       const room = await deps.roomRepo.create({
         id: makeRoomId(),
         name,
         owner_person_id: req.caller.personId,
       });
       await deps.roomRepo.addPersonMember(room.id, req.caller.personId);
-      if (team) await deps.roomRepo.addAgentMember(room.id, team.id);
+      await addTeamAgent(room.id, req.caller.personId);
       res.json({ ok: true, room });
     } catch (err) {
       handleError(err, res);
@@ -224,10 +263,7 @@ export function createRoomRouter(deps: RoomRoutesDeps): Router {
     if (!requireHuman(req, res)) return;
     try {
       const id = req.params.id ?? "";
-      if (!(await deps.roomRepo.isMember(id, req.caller.personId))) {
-        res.status(404).json({ error: "room_not_found" });
-        return;
-      }
+      if (!(await requireMembership(res, id, req.caller.personId))) return;
       const [room, members, messages, runningSessions] = await Promise.all([
         deps.roomRepo.findById(id),
         deps.roomRepo.listMembers(id),
@@ -313,8 +349,7 @@ export function createRoomRouter(deps: RoomRoutesDeps): Router {
         return;
       }
       await deps.roomRepo.addPersonMember(id, req.caller.personId);
-      const team = await deps.agentRepo.findTopLevelForOwner(req.caller.personId);
-      if (team) await deps.roomRepo.addAgentMember(id, team.id);
+      await addTeamAgent(id, req.caller.personId);
       res.json({ ok: true, room });
     } catch (err) {
       handleError(err, res);
@@ -326,10 +361,7 @@ export function createRoomRouter(deps: RoomRoutesDeps): Router {
     if (!requireHuman(req, res)) return;
     try {
       const id = req.params.id ?? "";
-      if (!(await deps.roomRepo.isMember(id, req.caller.personId))) {
-        res.status(404).json({ error: "room_not_found" });
-        return;
-      }
+      if (!(await requireMembership(res, id, req.caller.personId))) return;
       const body = (req.body ?? {}) as Record<string, unknown>;
       const email =
         typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -346,8 +378,7 @@ export function createRoomRouter(deps: RoomRoutesDeps): Router {
         return;
       }
       await deps.roomRepo.addPersonMember(id, person.id);
-      const team = await deps.agentRepo.findTopLevelForOwner(person.id);
-      if (team) await deps.roomRepo.addAgentMember(id, team.id);
+      await addTeamAgent(id, person.id);
       res.json({
         ok: true,
         invited: { person_id: person.id, name: person.name, email: person.email },
@@ -362,10 +393,7 @@ export function createRoomRouter(deps: RoomRoutesDeps): Router {
     if (!requireHuman(req, res)) return;
     try {
       const roomId = req.params.id ?? "";
-      if (!(await deps.roomRepo.isMember(roomId, req.caller.personId))) {
-        res.status(404).json({ error: "room_not_found" });
-        return;
-      }
+      if (!(await requireMembership(res, roomId, req.caller.personId))) return;
       const body = (req.body ?? {}) as Record<string, unknown>;
       const content = typeof body.content === "string" ? body.content.trim() : "";
       if (!content) {

@@ -7,33 +7,32 @@ import type { SessionRepository } from "../ports/session-repo.js";
 import type { TaskRepository } from "../ports/task-repo.js";
 import { DispatchService, transitionTaskOnClaim } from "./dispatch-service.js";
 import type { ResumeReason } from "./agent-session.js";
+import {
+  makeAgent as baseAgent,
+  makeSession as baseSession,
+  makeTask as baseTask,
+} from "../test-fixtures.js";
 
 const FIXED_NOW = new Date("2026-05-08T00:00:00Z");
 
-function makeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const makeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: "agent_default",
     name: "Default",
     owner_id: "person_owner",
-    hierarchy_level: "ic",
-    runtime_config: { type: "claude" },
     created_at: FIXED_NOW,
     updated_at: FIXED_NOW,
     ...overrides,
-  };
-}
+  });
 
-function makeSession(overrides: Partial<Session> = {}): Session {
-  return {
+const makeSession = (overrides: Partial<Session> = {}): Session =>
+  baseSession({
     id: "sess_default",
     agent_id: "agent_default",
-    type: "task",
-    status: "pending",
     intent: "do stuff",
     created_at: FIXED_NOW,
     ...overrides,
-  };
-}
+  });
 
 let agentRepo: AgentRepository;
 let sessionRepo: SessionRepository;
@@ -480,18 +479,14 @@ describe("DispatchService.dispatchTask — no longer mutates task status at inse
 });
 
 describe("transitionTaskOnClaim", () => {
-  function makeTask(status: Task["status"]): Task {
-    return {
-      id: "task_1",
+  const makeTask = (status: Task["status"]): Task =>
+    baseTask({
       title: "t",
       status,
-      priority: "medium",
       creator_id: "p1",
-      creator_type: "person",
       created_at: FIXED_NOW,
       updated_at: FIXED_NOW,
-    } as Task;
-  }
+    });
 
   function makeMock(initial: Task): TaskRepository {
     return {

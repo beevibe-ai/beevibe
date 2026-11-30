@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { RuntimeContext, RuntimeStep } from "../../ports/runtime.js";
 import { CodexRuntime } from "./runtime.js";
@@ -253,6 +253,22 @@ describe("CodexRuntime.execute", () => {
     mockRunCli({ ...MOCK_OK, aborted: true, stdout: "" });
     const result = await new CodexRuntime().execute(ctx());
     expect(result.status).toBe("cancelled");
+  });
+
+  // codex leaves the --output-last-message file behind, so the runtime
+  // deletes it once the result has been read off it. Both paths matter:
+  // a cancelled session never reads the file but still has to clean it
+  // up, or every abort leaks a scratch file into the workspace.
+  it.each([
+    ["a completed turn", MOCK_OK],
+    ["an aborted turn", { ...MOCK_OK, aborted: true, stdout: "" }],
+  ])("removes the output-last-message file after %s", async (_label, cliResult) => {
+    mockRunCli(cliResult);
+    await new CodexRuntime().execute(ctx());
+    const outputIdx = lastOptions?.args?.indexOf("--output-last-message") ?? -1;
+    const outputPath = outputIdx >= 0 ? lastOptions?.args?.[outputIdx + 1] : undefined;
+    expect(outputPath).toBeTruthy();
+    expect(existsSync(outputPath!)).toBe(false);
   });
 
   it("surfaces stderr tail on failure so /runtime/done has something actionable", async () => {

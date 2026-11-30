@@ -14,6 +14,7 @@
  */
 
 import type { Pool } from "@beevibe/core/adapters/postgres";
+import { clampLimit } from "@beevibe/core";
 import type {
   AgentRatioRow,
   AgentActivityRow,
@@ -26,8 +27,11 @@ import type {
   WeeklyArchivalRow,
 } from "./types.js";
 
+const DEFAULT_WEEKS = 12;
+const MAX_WEEKS = 52;
+
 export interface MemoryActivityOptions {
-  /** Window for weekly trend + scope×type breakdown. Clamped 1..52. */
+  /** Window for weekly trend + scope×type breakdown. Clamped 1..52, defaulting to 12. */
   weeks: number;
   /** ISO date for before/after split. When absent, before_after is omitted. */
   since?: string;
@@ -37,7 +41,13 @@ export async function getMemoryActivity(
   pool: Pool,
   opts: MemoryActivityOptions,
 ): Promise<MemoryActivitySummary> {
-  const weeks = clampInt(opts.weeks, 1, 52, 12);
+  const weeks = clampLimit(opts.weeks, {
+    fallback: DEFAULT_WEEKS,
+    max: MAX_WEEKS,
+    // A zero or negative window is nonsense rather than "as few weeks
+    // as possible", so it reads as the default rather than clamping to 1.
+    belowMin: "fallback",
+  });
   const weeksInterval = `${weeks} weeks`;
 
   const [
@@ -407,11 +417,6 @@ async function queryBeforeAfter(
 // ─────────────────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────
-
-function clampInt(value: number, min: number, max: number, fallback: number): number {
-  if (!Number.isFinite(value) || value < min) return fallback;
-  return Math.min(Math.max(Math.trunc(value), min), max);
-}
 
 /**
  * node-postgres parses `::date` columns as JS Date at LOCAL midnight, so

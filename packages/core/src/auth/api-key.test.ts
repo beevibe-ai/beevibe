@@ -20,41 +20,37 @@ import {
   makeDaemonRepoFake,
   makePersonRepoFake,
 } from "./test-fakes.js";
+import {
+  makeAgent as baseAgent,
+  makeDaemon as baseDaemon,
+  makePerson as basePerson,
+} from "../test-fixtures.js";
 
-function makeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
-    id: "agent_1",
+const makeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     name: "Test",
-    owner_id: "person_1",
     hierarchy_level: "team",
     runtime_config: { type: "claude", model: "claude-opus-4-7" },
     created_at: new Date(),
     updated_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
-function makePerson(overrides: Partial<Person> = {}): Person {
-  return {
-    id: "person_1",
-    name: "Alice",
+const makePerson = (overrides: Partial<Person> = {}): Person =>
+  basePerson({
     created_at: new Date(),
     updated_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
-function makeDaemon(overrides: Partial<Daemon> = {}): Daemon {
-  return {
-    id: "dmn_1",
-    owner_person_id: "person_1",
+const makeDaemon = (overrides: Partial<Daemon> = {}): Daemon =>
+  baseDaemon({
     external_id: "macbook-pro",
     device_name: "MacBook Pro",
     token_hash: "deadbeef",
     created_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
 let agentRepo: AgentRepository;
 let personRepo: PersonRepository;

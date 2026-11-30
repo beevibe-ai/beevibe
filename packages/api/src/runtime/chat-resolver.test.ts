@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Session } from "@beevibe/core";
 import { ChatResolver } from "./chat-resolver.js";
+import { makeSession as baseSession } from "@beevibe/core/test-fixtures";
 
-function fakeSession(id: string, status: Session["status"] = "succeeded"): Session {
-  return {
+const fakeSession = (id: string, status: Session["status"] = "succeeded"): Session =>
+  baseSession({
     id,
     agent_id: "agent_test",
     type: "chat",
@@ -11,8 +12,7 @@ function fakeSession(id: string, status: Session["status"] = "succeeded"): Sessi
     intent: "hello",
     result_summary: "world",
     created_at: new Date(),
-  };
-}
+  });
 
 describe("ChatResolver", () => {
   it("resolves the awaiting promise with the session row when fire matches", async () => {

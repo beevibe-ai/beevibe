@@ -26,35 +26,30 @@ import type { DispatchService } from "@beevibe/core/services/dispatch-service";
 import type { Pool } from "@beevibe/core/adapters/postgres";
 import { buildHierarchyTools } from "./hierarchy.js";
 import type { AgentTool, AgentToolResult } from "./types.js";
+import { makeAgent as baseAgent, makeTask as baseTask } from "@beevibe/core/test-fixtures";
 
 // ── Fakes ────────────────────────────────────────────────────────────────
 
-function fakeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const fakeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: "agent_a",
     name: "A",
-    owner_id: "person_1",
     hierarchy_level: "team",
-    runtime_config: { type: "claude" },
     created_at: new Date("2026-04-01"),
     updated_at: new Date("2026-04-01"),
     ...overrides,
-  };
-}
+  });
 
-function fakeTask(overrides: Partial<Task> = {}): Task {
-  return {
-    id: "task_1",
+const fakeTask = (overrides: Partial<Task> = {}): Task =>
+  baseTask({
     title: "Build X",
     status: "in_progress",
-    priority: "medium",
     creator_id: "agent_a",
     creator_type: "agent",
     created_at: new Date("2026-04-01"),
     updated_at: new Date("2026-04-01"),
     ...overrides,
-  };
-}
+  });
 
 function fakeWp(overrides: Partial<WorkProduct> = {}): WorkProduct {
   return {
