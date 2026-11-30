@@ -12,46 +12,43 @@ import {
   buildPostDispatchHook,
   postDispatchCheck,
 } from "./post-dispatch.js";
+import {
+  makeAgent as baseAgent,
+  makeSession as baseSession,
+  makeTask as baseTask,
+} from "../test-fixtures.js";
 
-function makeTask(overrides: Partial<Task> = {}): Task {
-  return {
+const makeTask = (overrides: Partial<Task> = {}): Task =>
+  baseTask({
     id: "task_t",
     title: "Do thing",
     status: "in_progress",
-    priority: "medium",
     creator_id: "person_owner",
-    creator_type: "person",
     created_at: new Date(),
     updated_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
-function makeSession(overrides: Partial<Session> = {}): Session {
-  return {
+const makeSession = (overrides: Partial<Session> = {}): Session =>
+  baseSession({
     id: "sess_orig",
     agent_id: "agent_a",
-    type: "task",
     status: "succeeded",
     intent: '<task id="task_t">\nDo thing\n</task>',
     task_id: "task_t",
     created_at: new Date(),
     ...overrides,
-  } as Session;
-}
+  });
 
-function makeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const makeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: "agent_a",
     name: "Ada",
     owner_id: "person_owner",
-    hierarchy_level: "ic",
-    runtime_config: { type: "claude" },
     created_at: new Date(),
     updated_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
 let taskRepo: TaskRepository;
 let taskService: TaskService;

@@ -35,6 +35,7 @@ import type {
 } from "@beevibe/core";
 import type { MemoryAgent } from "@beevibe/core/services/memory";
 import { makeStubAuth } from "./test-helpers.js";
+import { makeAgent as baseAgent, makeSession as baseSession } from "@beevibe/core/test-fixtures";
 
 // ── AgentSession stub ────────────────────────────────────────────────────
 // `runMentionedAgents` news up an AgentSession and calls `.run()`. Mock
@@ -61,18 +62,16 @@ const { createRoomRouter, resolveAddressees } = await import("./room.js");
 const PERSON = "person_alice";
 const TEAM_AGENT = "agent_alicesteam";
 
-function fakeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const fakeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: TEAM_AGENT,
     name: "Alice's Team",
     owner_id: PERSON,
     hierarchy_level: "team",
-    runtime_config: { type: "claude" },
     created_at: new Date("2026-01-01T00:00:00Z"),
     updated_at: new Date("2026-01-01T00:00:00Z"),
     ...overrides,
-  };
-}
+  });
 
 function fakeRoom(overrides: Partial<Room> = {}): Room {
   return {
@@ -107,18 +106,15 @@ function fakeMember(overrides: Partial<RoomMember> = {}): RoomMember {
   };
 }
 
-function fakeSession(overrides: Partial<Session> = {}): Session {
-  return {
-    id: "sess_1",
+const fakeSession = (overrides: Partial<Session> = {}): Session =>
+  baseSession({
     agent_id: TEAM_AGENT,
     type: "chat",
     status: "running",
     intent: "hi",
     created_at: new Date("2026-01-02T00:00:00Z"),
-    updated_at: new Date("2026-01-02T00:00:00Z"),
     ...overrides,
-  } as Session;
-}
+  });
 
 function fakeEvent(overrides: Partial<SessionEvent> = {}): SessionEvent {
   return {

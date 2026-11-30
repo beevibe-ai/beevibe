@@ -12,20 +12,20 @@ import {
   TaskNotFoundError,
   TaskService,
 } from "./task-service.js";
+import {
+  makeAgent as baseAgent,
+  makeSession as baseSession,
+  makeTask as baseTask,
+} from "../test-fixtures.js";
 
-function makeTask(overrides: Partial<Task> = {}): Task {
-  return {
-    id: "task_1",
+const makeTask = (overrides: Partial<Task> = {}): Task =>
+  baseTask({
     title: "Do the thing",
     status: "in_progress",
-    priority: "medium",
-    creator_id: "person_1",
-    creator_type: "person",
     created_at: new Date(),
     updated_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
 function makeWorkProduct(overrides: Partial<WorkProduct> = {}): WorkProduct {
   return {
@@ -40,32 +40,18 @@ function makeWorkProduct(overrides: Partial<WorkProduct> = {}): WorkProduct {
   };
 }
 
-function makeSession(overrides: Partial<Session> = {}): Session {
-  return {
+const makeSession = (overrides: Partial<Session> = {}): Session =>
+  baseSession({
     id: "sess_prior",
-    agent_id: "agent_1",
-    type: "task",
     status: "succeeded",
     intent: "test",
     cli_session_id: "cli_abc",
     created_at: new Date(),
-    updated_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
-function makeAgent(review_policy?: ReviewPolicy): Agent {
-  return {
-    id: "agent_1",
-    name: "A",
-    owner_id: "person_1",
-    hierarchy_level: "ic",
-    runtime_config: { type: "claude" },
-    review_policy,
-    created_at: new Date(),
-    updated_at: new Date(),
-  };
-}
+const makeAgent = (review_policy?: ReviewPolicy): Agent =>
+  baseAgent({ review_policy, created_at: new Date(), updated_at: new Date() });
 
 let taskRepo: TaskRepository;
 let workProductRepo: WorkProductRepository;

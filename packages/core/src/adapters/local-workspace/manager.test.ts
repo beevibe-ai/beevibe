@@ -15,22 +15,20 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Agent } from "../../domain/agent.js";
 import type { AgentRuntime, RuntimeRegistry, Workspace } from "../../ports/runtime.js";
 import { LocalWorkspaceManager } from "./manager.js";
+import { makeAgent as baseAgent } from "../../test-fixtures.js";
 
 const MCP_URL = "http://mcp.example/";
 
-function makeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const makeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: "agent_abc",
-    name: "Test Agent",
     owner_id: "person_owner",
-    hierarchy_level: "ic",
     api_key: "bv_a_testkey123",
     runtime_config: { type: "claude", model: "claude-opus-4-7" },
     created_at: new Date(),
     updated_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
 // Fake claude-code runtime — only `skillsDir` and `type` are exercised here.
 const fakeClaudeRuntime = {

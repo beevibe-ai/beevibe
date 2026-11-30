@@ -22,6 +22,7 @@ import type {
 } from "@beevibe/core";
 import { hashPassword } from "@beevibe/core/auth";
 import { createSignupRouter } from "./signup.js";
+import { makeAgent as baseAgent, makePerson as basePerson } from "@beevibe/core/test-fixtures";
 
 const PASSWORD = "correct-horse-battery";
 
@@ -63,9 +64,8 @@ function makeCoreMemoryRepo(): CoreMemoryBlockRepository {
   } as unknown as CoreMemoryBlockRepository;
 }
 
-function fakePerson(overrides: Partial<Person> = {}): Person {
-  return {
-    id: "person_1",
+const fakePerson = (overrides: Partial<Person> = {}): Person =>
+  basePerson({
     name: "Ada",
     email: "ada@example.com",
     api_key: "bv_u_existing",
@@ -73,21 +73,17 @@ function fakePerson(overrides: Partial<Person> = {}): Person {
     created_at: new Date("2026-04-01"),
     updated_at: new Date("2026-04-01"),
     ...overrides,
-  };
-}
+  });
 
-function fakeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const fakeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: "agent_a",
     name: "Ada's team",
-    owner_id: "person_1",
     hierarchy_level: "team",
-    runtime_config: { type: "claude" },
     created_at: new Date("2026-04-01"),
     updated_at: new Date("2026-04-01"),
     ...overrides,
-  };
-}
+  });
 
 interface Fakes {
   personRepo: PersonRepository;

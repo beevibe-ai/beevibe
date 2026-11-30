@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Person, PersonRepository } from "@beevibe/core";
 import { SIGNIN_NO_PASSWORD_SET, hashPassword } from "@beevibe/core/auth";
 import { createSigninRouter } from "./signin.js";
+import { makePerson as basePerson } from "@beevibe/core/test-fixtures";
 
 const PASSWORD = "correct-horse-battery";
 
@@ -28,9 +29,8 @@ function makePersonRepo(): PersonRepository {
   };
 }
 
-function fakePerson(overrides: Partial<Person> = {}): Person {
-  return {
-    id: "person_1",
+const fakePerson = (overrides: Partial<Person> = {}): Person =>
+  basePerson({
     name: "Ada",
     email: "ada@example.com",
     api_key: "bv_u_secret",
@@ -38,8 +38,7 @@ function fakePerson(overrides: Partial<Person> = {}): Person {
     created_at: new Date("2026-04-01"),
     updated_at: new Date("2026-04-01"),
     ...overrides,
-  };
-}
+  });
 
 function makeApp(personRepo: PersonRepository, enabled?: boolean) {
   const app = express();

@@ -17,33 +17,27 @@ import {
   type ResumeReason,
 } from "./agent-session.js";
 import type { MemoryAgent } from "./memory/memory-agent.js";
+import { makeAgent as baseAgent, makeSession as baseSession } from "../test-fixtures.js";
 
 const WORKSPACE: Workspace = { path: "/tmp/ws" };
 
-function makeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
-    id: "agent_1",
+const makeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     name: "A",
-    owner_id: "person_1",
-    hierarchy_level: "ic",
     runtime_config: { type: "claude", model: "claude-opus-4-7" },
     created_at: new Date(),
     updated_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
-function makeSession(id: string, overrides: Partial<Session> = {}): Session {
-  return {
+const makeSession = (id: string, overrides: Partial<Session> = {}): Session =>
+  baseSession({
     id,
-    agent_id: "agent_1",
-    type: "task",
     status: "running",
     intent: "do stuff",
     created_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
 function makeRuntimeResult(overrides: Partial<RuntimeResult> = {}): RuntimeResult {
   return {

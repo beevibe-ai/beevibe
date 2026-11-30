@@ -20,6 +20,7 @@ import type {
 } from "@beevibe/core";
 import { createMeRouter } from "./me.js";
 import { makeStubAuth } from "./test-helpers.js";
+import { makeAgent as baseAgent, makePerson as basePerson } from "@beevibe/core/test-fixtures";
 
 const PERSON = "person_1";
 
@@ -51,8 +52,8 @@ function makeAgentRepo(): AgentRepository {
   };
 }
 
-function fakePerson(overrides: Partial<Person> = {}): Person {
-  return {
+const fakePerson = (overrides: Partial<Person> = {}): Person =>
+  basePerson({
     id: PERSON,
     name: "Ada",
     email: "ada@example.com",
@@ -60,21 +61,18 @@ function fakePerson(overrides: Partial<Person> = {}): Person {
     created_at: new Date("2026-04-01"),
     updated_at: new Date("2026-04-01"),
     ...overrides,
-  };
-}
+  });
 
-function fakeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const fakeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: "agent_a",
     name: "Ada's team",
     owner_id: PERSON,
     hierarchy_level: "team",
-    runtime_config: { type: "claude" },
     created_at: new Date("2026-04-01"),
     updated_at: new Date("2026-04-01"),
     ...overrides,
-  };
-}
+  });
 
 /** A registry carrying only the `healthCheck` the route actually calls. */
 function makeRegistry(

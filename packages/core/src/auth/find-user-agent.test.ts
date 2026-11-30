@@ -3,19 +3,17 @@ import type { Agent } from "../domain/agent.js";
 import type { AgentRepository } from "../ports/agent-repo.js";
 import { findUserAgent } from "./find-user-agent.js";
 import { makeAgentRepoFake } from "./test-fakes.js";
+import { makeAgent as baseAgent } from "../test-fixtures.js";
 
-function makeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
-    id: "agent_1",
+const makeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     name: "Test",
-    owner_id: "person_1",
     hierarchy_level: "team",
     runtime_config: { type: "claude", model: "claude-opus-4-7" },
     created_at: new Date(),
     updated_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
 let agentRepo: AgentRepository;
 

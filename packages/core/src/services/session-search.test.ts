@@ -21,6 +21,7 @@ import {
   SessionSearchError,
   SessionSearchService,
 } from "./session-search.js";
+import { makeSession as baseSession } from "../test-fixtures.js";
 
 // ── Stub repos ───────────────────────────────────────────────────────
 
@@ -93,8 +94,8 @@ function makeService(opts?: {
   return { service, repo };
 }
 
-function makeSession(overrides: Partial<Session> = {}): Session {
-  return {
+const makeSession = (overrides: Partial<Session> = {}): Session =>
+  baseSession({
     id: "sess_caller",
     agent_id: "agent_caller",
     type: "chat",
@@ -102,8 +103,7 @@ function makeSession(overrides: Partial<Session> = {}): Session {
     intent: "x",
     created_at: new Date(),
     ...overrides,
-  } as Session;
-}
+  });
 
 // ── Tests ────────────────────────────────────────────────────────────
 

@@ -20,32 +20,28 @@ import type {
 import type { MemoryAgent } from "@beevibe/core/services/memory";
 import { AgentSession } from "@beevibe/core/services/agent-session";
 import { createTaskDispatcher } from "./dispatch.js";
+import { makeAgent as baseAgent, makeSession as baseSession } from "@beevibe/core/test-fixtures";
 
-function makeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const makeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: "agent_test",
     name: "Agent",
     owner_id: "person_owner",
-    hierarchy_level: "ic",
     api_key: "bv_a_k",
-    runtime_config: { type: "claude" },
     created_at: new Date(),
     updated_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
-function makeSession(overrides: Partial<Session> = {}): Session {
-  return {
+const makeSession = (overrides: Partial<Session> = {}): Session =>
+  baseSession({
     id: "sess_test",
     agent_id: "agent_test",
-    type: "task",
     status: "running",
     intent: "<task id=\"task_test\">Do a thing</task>",
     created_at: new Date(),
     ...overrides,
-  };
-}
+  });
 
 const WORKSPACE: Workspace = { path: "/tmp/ws" };
 const SIGNAL = new AbortController().signal;

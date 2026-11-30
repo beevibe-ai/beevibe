@@ -26,6 +26,7 @@ import {
   BlockNotFoundError,
 } from "@beevibe/core/services/memory";
 import { makeStubAuth } from "./test-helpers.js";
+import { makeAgent as baseAgent } from "@beevibe/core/test-fixtures";
 
 // ── View-composer mocks ──────────────────────────────────────────────────
 // Each is pure SQL over the pool; the router's job is deciding *what* to
@@ -101,18 +102,16 @@ const PERSON = "person_alice";
 const OTHER = "person_bob";
 const AGENT = "agent_alicesteam";
 
-function fakeAgent(overrides: Partial<Agent> = {}): Agent {
-  return {
+const fakeAgent = (overrides: Partial<Agent> = {}): Agent =>
+  baseAgent({
     id: AGENT,
     name: "Alice's Team",
     owner_id: PERSON,
     hierarchy_level: "team",
-    runtime_config: { type: "claude" },
     created_at: new Date("2026-01-01T00:00:00Z"),
     updated_at: new Date("2026-01-01T00:00:00Z"),
     ...overrides,
-  };
-}
+  });
 
 interface Ports {
   pool: Pool;
