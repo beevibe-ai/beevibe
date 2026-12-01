@@ -45,6 +45,7 @@ import {
 import { transitionTaskOnClaim } from "@beevibe/core/services/dispatch-service";
 import { requireDaemon, requireHuman } from "../auth/middleware.js";
 import type { DaemonHub } from "./hub.js";
+import { makeOpaqueErrorHandler } from "../routes/http-errors.js";
 
 export interface RuntimeRouterDeps {
   /** Required on every /runtime/* request. Resolves bv_u_ or bv_d_. */
@@ -76,6 +77,8 @@ export interface RuntimeRouterDeps {
   /** Hook fired after /runtime/done writes terminal state. Wired in M4.6. */
   onSessionComplete?: (session: Session) => void | Promise<void>;
 }
+
+const handleFailure = makeOpaqueErrorHandler("runtime");
 
 /**
  * Mounts the /runtime/* surface used by beevibe-daemon instances.
@@ -123,8 +126,7 @@ export function createRuntimeRouter(deps: RuntimeRouterDeps): Router {
       };
       res.status(isNew ? 201 : 200).json(response);
     } catch (err) {
-      console.error("[runtime/register]", err);
-      res.status(500).json({ error: "register_failed" });
+      handleFailure(err, res, "register");
     }
   });
 
@@ -147,8 +149,7 @@ export function createRuntimeRouter(deps: RuntimeRouterDeps): Router {
       };
       res.status(200).json(response);
     } catch (err) {
-      console.error("[runtime/sync]", err);
-      res.status(500).json({ error: "sync_failed" });
+      handleFailure(err, res, "sync");
     }
   });
 
@@ -171,8 +172,7 @@ export function createRuntimeRouter(deps: RuntimeRouterDeps): Router {
       for (const id of runtimeIds) deps.hub.bumpLastSeen(id);
       res.status(204).send();
     } catch (err) {
-      console.error("[runtime/heartbeat]", err);
-      res.status(500).json({ error: "heartbeat_failed" });
+      handleFailure(err, res, "heartbeat");
     }
   });
 
@@ -220,8 +220,7 @@ export function createRuntimeRouter(deps: RuntimeRouterDeps): Router {
       await transitionTaskOnClaim(claimed, { taskRepo: deps.taskRepo });
       res.status(200).json(payload);
     } catch (err) {
-      console.error("[runtime/claim]", err);
-      res.status(500).json({ error: "claim_failed" });
+      handleFailure(err, res, "claim");
     }
   });
 
@@ -261,8 +260,7 @@ export function createRuntimeRouter(deps: RuntimeRouterDeps): Router {
       );
       res.status(204).send();
     } catch (err) {
-      console.error("[runtime/events]", err);
-      res.status(500).json({ error: "events_failed" });
+      handleFailure(err, res, "events");
     }
   });
 
@@ -368,8 +366,7 @@ export function createRuntimeRouter(deps: RuntimeRouterDeps): Router {
       }
       res.status(204).send();
     } catch (err) {
-      console.error("[runtime/done]", err);
-      res.status(500).json({ error: "done_failed" });
+      handleFailure(err, res, "done");
     }
   });
 
@@ -379,8 +376,7 @@ export function createRuntimeRouter(deps: RuntimeRouterDeps): Router {
       const response = await readSkills(deps.skillsSourceDir);
       res.status(200).json(response);
     } catch (err) {
-      console.error("[runtime/skills]", err);
-      res.status(500).json({ error: "skills_read_failed" });
+      handleFailure(err, res, "skills", "skills_read_failed");
     }
   });
 

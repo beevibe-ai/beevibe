@@ -17,6 +17,7 @@ import type {
 } from "@beevibe/core";
 import { requireHuman } from "../auth/middleware.js";
 import { createFindRepoTool } from "../tools/find-repo.js";
+import { makeOpaqueErrorHandler } from "./http-errors.js";
 
 export interface FindRepoRouterDeps {
   authMiddleware: RequestHandler;
@@ -24,6 +25,8 @@ export interface FindRepoRouterDeps {
   learnedSkillRepo: LearnedSkillRepository;
   embeddings: EmbeddingService;
 }
+
+const handleFailure = makeOpaqueErrorHandler("find-repo");
 
 export function createFindRepoRouter(deps: FindRepoRouterDeps): Router {
   const router = Router();
@@ -68,8 +71,7 @@ export function createFindRepoRouter(deps: FindRepoRouterDeps): Router {
       }
       res.status(200).json(result.content);
     } catch (err) {
-      console.error("[find-repo/search]", err);
-      res.status(500).json({ error: "search_failed" });
+      handleFailure(err, res, "search");
     }
   });
 

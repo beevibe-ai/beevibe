@@ -64,12 +64,23 @@ import {
   invalidBody,
   loadOwned,
   makeErrorHandler,
+  makeServiceErrorHandler,
   requireNullableString,
   requireParam,
 } from "./http-errors.js";
 
 /** Every handler below passes a per-call context, e.g. `[view route: task list]`. */
 const handleError = makeErrorHandler("view route");
+
+/**
+ * `POST /agent/:id/core_memory/:block` is the one view endpoint whose service
+ * raises typed errors, so it maps those two to their own statuses and lets
+ * everything else fall through to `handleError`'s 500.
+ */
+const handleCoreMemoryError = makeServiceErrorHandler("view route", [
+  [BlockNotFoundError, 404, "block_not_found"],
+  [BlockCharLimitExceededError, 400, "char_limit_exceeded"],
+]);
 
 export interface ViewRoutesDeps {
   authMiddleware: RequestHandler;
@@ -345,15 +356,7 @@ export function createViewRouter(deps: ViewRoutesDeps): Router {
       await deps.coreMemory.setContent(id, blockName, body.content);
       res.json({ ok: true });
     } catch (err) {
-      if (err instanceof BlockNotFoundError) {
-        res.status(404).json({ error: "block_not_found", message: err.message });
-        return;
-      }
-      if (err instanceof BlockCharLimitExceededError) {
-        res.status(400).json({ error: "char_limit_exceeded", message: err.message });
-        return;
-      }
-      handleError(err, res, "agent core_memory update");
+      handleCoreMemoryError(err, res, "agent core_memory update");
     }
   });
 
