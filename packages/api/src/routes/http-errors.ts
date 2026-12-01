@@ -150,3 +150,89 @@ export function makeErrorHandler(
     });
   };
 }
+
+/**
+ * The opaque-500 handler, for endpoints that deliberately do NOT reflect
+ * `err.message` back to the client.
+ *
+ * Seventeen handlers across `capabilities`, `find-repo`, `learned-skills`,
+ * `repo-runs` and `runtime/router` wrote the same three lines by hand:
+ *
+ * ```ts
+ * console.error("[repo-runs/list]", err);
+ * res.status(500).json({ error: "list_failed" });
+ * ```
+ *
+ * This is a different contract from {@link makeErrorHandler}, not a
+ * copy-paste of it: there is no `message` field and the code is per-operation
+ * (`list_failed`, `claim_failed`) rather than the uniform `internal_error`.
+ * Keeping the detail in the logs is the same deliberate choice `routes/chat.ts`
+ * makes, so this factors out the envelope while preserving it.
+ *
+ * `tag` is the router (`"repo-runs"`), `op` the handler (`"list"`); together
+ * they reproduce the existing `[repo-runs/list]` log prefix exactly.
+ *
+ * `code` defaults to `${op}_failed`, which is what 15 of the 17 call sites
+ * already sent. The two that diverge — `capabilities/referenced-repos` →
+ * `scan_failed` and `runtime/skills` → `skills_read_failed` — pass it
+ * explicitly, so the wire contract is unchanged and the exception is visible
+ * at the call site instead of hidden in a mapping table.
+ */
+export function makeOpaqueErrorHandler(
+  tag: string,
+): (err: unknown, res: Response, op: string, code?: string) => void {
+  return (err, res, op, code) => {
+    console.error(`[${tag}/${op}]`, err);
+    res.status(500).json({ error: code ?? `${op}_failed` });
+  };
+}
+
+/**
+ * A domain-error → HTTP-status mapping, as taken by
+ * {@link makeServiceErrorHandler}: the error class to match, the status to
+ * send, and the `error` code that goes on the wire.
+ */
+export type ServiceErrorMapping = readonly [
+  // `abstract new (...args: never[])` matches any class constructor without
+  // constraining its parameters — the service errors take varying arguments.
+  errorClass: abstract new (...args: never[]) => Error,
+  status: number,
+  code: string,
+];
+
+/**
+ * An error handler that first maps known service errors to their own status,
+ * then falls back to {@link makeErrorHandler}'s 500.
+ *
+ * `escalation`, `task`, `negotiation` and `view` each hand-rolled this as a
+ * chain of `if (err instanceof XNotFoundError) { res.status(404)… return; }`
+ * blocks followed by a log-and-500 tail. `negotiation` had re-implemented
+ * that tail verbatim rather than calling the shared helper, which is exactly
+ * the drift this consolidates: four copies of the dispatch, two copies of the
+ * tail.
+ *
+ * Matching is first-wins in `mappings` order. Every service error in use here
+ * extends `Error` directly, so order is not load-bearing today — but listing
+ * the most specific class first stays the right habit if one ever subclasses
+ * another.
+ *
+ * The mapped branches send `{ error: code, message: err.message }`, which is
+ * what all four routers already sent; only the unmapped tail goes through the
+ * shared 500. `context` is forwarded to that tail so `view`'s per-call
+ * `[view route: agent core_memory update]` logging survives.
+ */
+export function makeServiceErrorHandler(
+  tag: string,
+  mappings: readonly ServiceErrorMapping[],
+): (err: unknown, res: Response, context?: string) => void {
+  const fallback = makeErrorHandler(tag);
+  return (err, res, context) => {
+    for (const [errorClass, status, code] of mappings) {
+      if (err instanceof errorClass) {
+        res.status(status).json({ error: code, message: (err as Error).message });
+        return;
+      }
+    }
+    fallback(err, res, context);
+  };
+}
