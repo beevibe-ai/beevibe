@@ -59,3 +59,39 @@ export function toolErrorFromThrown(
     isError: true,
   };
 }
+
+/**
+ * A named failure whose message comes off a caught throw.
+ *
+ * The coded counterpart to {@link toolErrorFromThrown}: that one degrades to
+ * the catch-all shape (message in `error`), which is wrong for the handlers
+ * that promise a stable code on their failure path —
+ * `update_core_memory` answers `update_failed`, `use_repo` answers
+ * `dispatch_failed`, and agents branch on those. Those sites had each
+ * re-spelled the envelope plus the `err instanceof Error` ternary inline.
+ */
+export function toolErrorFrom(
+  code: string,
+  err: unknown,
+  extra: Record<string, unknown> = {},
+): AgentToolResult {
+  return toolError(code, err instanceof Error ? err.message : String(err), extra);
+}
+
+/**
+ * The uncoded-validation envelope: `{ error: <human message> }`, with no
+ * separate `message` field.
+ *
+ * `hierarchy.ts` and `mesh.ts` use this for argument validation —
+ * `{ error: "agent_id required" }` — where the human text *is* the whole
+ * payload. It is the same wire shape {@link toolErrorFromThrown} produces for
+ * an unexpected throw, but reached deliberately rather than as a degradation,
+ * so it reads as its own thing at the call site instead of looking like a
+ * caught error.
+ */
+export function toolMessageError(
+  message: string,
+  extra: Record<string, unknown> = {},
+): AgentToolResult {
+  return { content: { error: message, ...extra }, isError: true };
+}

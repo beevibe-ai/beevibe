@@ -4,7 +4,12 @@ import {
   MeshCapacityError,
   MeshMaxRoundsError,
 } from "../mesh/types.js";
-import { toolError, toolErrorFromThrown } from "./errors.js";
+import {
+  toolError,
+  toolErrorFrom,
+  toolErrorFromThrown,
+  toolMessageError,
+} from "./errors.js";
 
 describe("toolError", () => {
   it("puts the code in `error` and the human text in `message`", () => {
@@ -71,5 +76,70 @@ describe("toolErrorFromThrown", () => {
     // carry a `code` too, and must not be reported as a mesh code.
     const pgLike = Object.assign(new Error("duplicate key"), { code: "23505" });
     expect(toolErrorFromThrown(pgLike).content).toEqual({ error: "duplicate key" });
+  });
+});
+
+describe("toolErrorFrom", () => {
+  it("keeps the code in `error` and takes the message off the throw", () => {
+    expect(toolErrorFrom("update_failed", new Error("block is locked"))).toEqual({
+      content: { error: "update_failed", message: "block is locked" },
+      isError: true,
+    });
+  });
+
+  it("stringifies a non-Error throw into the message", () => {
+    expect(toolErrorFrom("dispatch_failed", "just a string")).toEqual({
+      content: { error: "dispatch_failed", message: "just a string" },
+      isError: true,
+    });
+  });
+
+  it("merges structured context alongside code and message", () => {
+    expect(
+      toolErrorFrom("repo_run_create_failed", new Error("boom"), { session_id: "ses_1" }),
+    ).toEqual({
+      content: {
+        error: "repo_run_create_failed",
+        message: "boom",
+        session_id: "ses_1",
+      },
+      isError: true,
+    });
+  });
+
+  it("is the coded counterpart of toolErrorFromThrown, not an alias for it", () => {
+    // The distinction is the whole reason it exists: agents branch on
+    // `error`, so a handler that promises a stable code must not degrade
+    // to putting the message there.
+    const err = new Error("boom");
+    expect(toolErrorFrom("update_failed", err).content).toEqual({
+      error: "update_failed",
+      message: "boom",
+    });
+    expect(toolErrorFromThrown(err).content).toEqual({ error: "boom" });
+  });
+});
+
+describe("toolMessageError", () => {
+  it("puts the human text in `error` with no `message` field", () => {
+    const result = toolMessageError("agent_id required");
+    expect(result).toEqual({
+      content: { error: "agent_id required" },
+      isError: true,
+    });
+    expect(result.content).not.toHaveProperty("message");
+  });
+
+  it("merges structured context alongside the message", () => {
+    expect(toolMessageError("work_product wp_1 not found", { id: "wp_1" })).toEqual({
+      content: { error: "work_product wp_1 not found", id: "wp_1" },
+      isError: true,
+    });
+  });
+
+  it("matches the shape toolErrorFromThrown produces for an uncoded throw", () => {
+    // Same wire shape, reached deliberately rather than as a degradation —
+    // so the two must not drift apart.
+    expect(toolMessageError("boom")).toEqual(toolErrorFromThrown(new Error("boom")));
   });
 });
