@@ -329,6 +329,7 @@ describe("GET /task/:id", () => {
     const res = await request(makeApp()).get("/task/task_1");
 
     expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -345,7 +346,9 @@ describe("GET /agent", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(listAgents).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/agent")).status).toBe(500);
+    const res = await request(makeApp()).get("/agent");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -362,7 +365,9 @@ describe("GET /agent/network", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(getAgentNetwork).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/agent/network")).status).toBe(500);
+    const res = await request(makeApp()).get("/agent/network");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -386,7 +391,9 @@ describe("GET /agent/:id", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(getAgent).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/agent/agent_1")).status).toBe(500);
+    const res = await request(makeApp()).get("/agent/agent_1");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -534,6 +541,7 @@ describe("POST /agent/:id/runtime", () => {
       .send({ runtime_id: "rt_1" });
 
     expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -601,6 +609,7 @@ describe("POST /agent/:id/model", () => {
       .send({ model: "opus" });
 
     expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -654,6 +663,7 @@ describe("POST /agent/:id/review-policy", () => {
       .send({ review_policy: "auto_done" });
 
     expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -744,6 +754,7 @@ describe("POST /agent/:id/core-memory/:blockName", () => {
       .send({ content: "x" });
 
     expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -785,7 +796,9 @@ describe("POST /agent/:id/archive", () => {
     const ports = makePorts();
     vi.mocked(ports.agentRepo.update).mockRejectedValue(new Error("pg down"));
 
-    expect((await request(makeApp(ports)).post(`/agent/${AGENT}/archive`)).status).toBe(500);
+    const res = await request(makeApp(ports)).post(`/agent/${AGENT}/archive`);
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -826,7 +839,9 @@ describe("short_id session routes", () => {
   it.each(SHORT_ID_ROUTES)("%s 500s on any other failure", async (path, fetch) => {
     vi.mocked(fetch).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get(path)).status).toBe(500);
+    const res = await request(makeApp()).get(path);
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -883,7 +898,9 @@ describe("GET /session/:id/tree", () => {
       } as unknown as Pool,
     });
 
-    expect((await request(makeApp(ports)).get("/session/sess_1/tree")).status).toBe(500);
+    const res = await request(makeApp(ports)).get("/session/sess_1/tree");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -900,7 +917,9 @@ describe("GET /dashboard", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(getDashboardSummary).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/dashboard")).status).toBe(500);
+    const res = await request(makeApp()).get("/dashboard");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -950,7 +969,9 @@ describe("GET /memory/activity", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(getMemoryActivity).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/memory/activity")).status).toBe(500);
+    const res = await request(makeApp()).get("/memory/activity");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -972,7 +993,9 @@ describe("GET /mesh", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(getMeshOverview).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/mesh")).status).toBe(500);
+    const res = await request(makeApp()).get("/mesh");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -1005,7 +1028,9 @@ describe("GET /promotion", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(listPromotions).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/promotion")).status).toBe(500);
+    const res = await request(makeApp()).get("/promotion");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -1031,7 +1056,9 @@ describe("GET /memory/fact", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(listMemoryFacts).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/memory/fact")).status).toBe(500);
+    const res = await request(makeApp()).get("/memory/fact");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -1047,7 +1074,9 @@ describe("GET /memory/fact/counts", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(listMemoryFactCounts).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/memory/fact/counts")).status).toBe(500);
+    const res = await request(makeApp()).get("/memory/fact/counts");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -1092,7 +1121,9 @@ describe("DELETE /memory/fact/:id", () => {
     const ports = makePorts();
     vi.mocked(ports.memoryFactRepo.delete).mockRejectedValue(new Error("pg down"));
 
-    expect((await request(makeApp(ports)).delete("/memory/fact/fact_1")).status).toBe(500);
+    const res = await request(makeApp(ports)).delete("/memory/fact/fact_1");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -1118,7 +1149,9 @@ describe("GET /work-product/:id", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(getWorkProduct).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/work-product/wp_1")).status).toBe(500);
+    const res = await request(makeApp()).get("/work-product/wp_1");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -1146,7 +1179,9 @@ describe("GET /inbox", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(listInbox).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/inbox")).status).toBe(500);
+    const res = await request(makeApp()).get("/inbox");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -1172,6 +1207,8 @@ describe("GET /activity", () => {
   it("500s when the composer throws", async () => {
     vi.mocked(listActivity).mockRejectedValueOnce(new Error("pg down"));
 
-    expect((await request(makeApp()).get("/activity")).status).toBe(500);
+    const res = await request(makeApp()).get("/activity");
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });

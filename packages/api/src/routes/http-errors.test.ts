@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { Request, Response } from "express";
 import {
   invalidBody,
   loadOwned,
+  makeErrorHandler,
   requireNullableString,
   requireParam,
 } from "./http-errors.js";
@@ -217,5 +218,56 @@ describe("requireNullableString", () => {
     expect(res.body).toMatchObject({
       message: "expected { runtime_id: string | null }",
     });
+  });
+});
+
+/**
+ * `makeErrorHandler` is what every `catch` in the view, room, signin and
+ * signup routers calls, so the `{ error: "internal_error", message }`
+ * envelope it writes is the wire contract for every 5xx those routers
+ * emit. It is pinned here rather than only through the routers because
+ * Express 5 forwards an unhandled async rejection to its own default
+ * handler, which also answers 500 — a route-level test that asserts only
+ * `status === 500` passes whether or not the route wired this handler up
+ * at all, so it cannot be the thing holding the envelope in place.
+ */
+describe("makeErrorHandler", () => {
+  // The handler logs every error it answers; silence it so the suite output
+  // stays readable, and keep the spy so the two log-shape tests can read it.
+  let logged: MockInstance<typeof console.error>;
+
+  beforeEach(() => {
+    logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    logged.mockRestore();
+  });
+
+  it("answers 500 with the internal_error envelope and the error's message", () => {
+    const res = fakeRes();
+    makeErrorHandler("view route")(new Error("pg down"), res);
+    expect(res.statusCode).toBe(500);
+    expect(res.body).toEqual({ error: "internal_error", message: "pg down" });
+  });
+
+  it("stringifies a non-Error throw rather than sending an empty message", () => {
+    const res = fakeRes();
+    makeErrorHandler("room route")("socket hung up", res);
+    expect(res.body).toEqual({ error: "internal_error", message: "socket hung up" });
+  });
+
+  it("logs under the bare tag when no per-call context is given", () => {
+    const err = new Error("pg down");
+    makeErrorHandler("room route")(err, fakeRes());
+    expect(logged).toHaveBeenCalledWith("[room route]", err);
+  });
+
+  it("logs tag + context when a per-call context is given", () => {
+    // `view` passes a context per call site so one tag covers 23 routes;
+    // the other three routers pass none. Both shapes must survive.
+    const err = new Error("pg down");
+    makeErrorHandler("view route")(err, fakeRes(), "task detail");
+    expect(logged).toHaveBeenCalledWith("[view route: task detail]", err);
   });
 });
