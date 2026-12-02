@@ -328,6 +328,7 @@ describe("GET /room", () => {
     const res = await request(makeApp(ports)).get("/room");
 
     expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 
   it("403s an agent caller", async () => {
@@ -450,6 +451,7 @@ describe("GET /room/:id", () => {
     const res = await request(makeApp(ports)).get("/room/room_1");
 
     expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 });
 
@@ -493,6 +495,7 @@ describe("POST /room/:id/join", () => {
     const res = await request(makeApp(ports)).post("/room/room_1/join");
 
     expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 
   it("403s an agent caller", async () => {
@@ -592,6 +595,7 @@ describe("POST /room/:id/invite", () => {
       .send({ email: "bob@x.dev" });
 
     expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 
   it("403s an agent caller", async () => {
@@ -683,6 +687,7 @@ describe("POST /room/:id/message", () => {
       .send({ content: "hi" });
 
     expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ error: "internal_error", message: "pg down" });
   });
 
   it("403s an agent caller", async () => {
