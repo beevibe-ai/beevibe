@@ -7,6 +7,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
 import type {
   Agent,
   AgentRepository,
@@ -18,7 +19,10 @@ import type {
   Workspace,
 } from "@beevibe/core";
 import type { MemoryAgent } from "@beevibe/core/services/memory";
-import { AgentSession } from "@beevibe/core/services/agent-session";
+import {
+  AgentSession,
+  type AgentSessionRunInput,
+} from "@beevibe/core/services/agent-session";
 import { createTaskDispatcher } from "./dispatch.js";
 
 function makeAgent(overrides: Partial<Agent> = {}): Agent {
@@ -54,7 +58,7 @@ let agentRepo: AgentRepository;
 let sessionRepo: SessionRepository;
 let sessionEventRepo: SessionEventRepository;
 let fakeRuntime: AgentRuntime;
-let runSpy: ReturnType<typeof vi.spyOn>;
+let runSpy: MockInstance<AgentSession["run"]>;
 
 beforeEach(() => {
   agentRepo = {
@@ -63,6 +67,7 @@ beforeEach(() => {
     findTopLevelForOwner: vi.fn(),
     findSubordinates: vi.fn(),
     findPeers: vi.fn(),
+    findDescendantIds: vi.fn(),
     findByLevel: vi.fn(),
     findParent: vi.fn(),
     create: vi.fn(),
@@ -76,6 +81,13 @@ beforeEach(() => {
     listForAgent: vi.fn(),
     countRunningByAgent: vi.fn(),
     listRunningWithPid: vi.fn(),
+    findLatestForAgentInRoom: vi.fn(),
+    listChatForAgent: vi.fn(),
+    softDeleteChatChain: vi.fn(),
+    listDaemonOrphaned: vi.fn(),
+    listPendingForRuntimeIds: vi.fn(),
+    listRunningInRoom: vi.fn(),
+    cancelPendingForTask: vi.fn(),
     claimNextForRuntime: vi.fn(),
     claimNextForServerFallback: vi.fn(),
     countOwnedByDaemon: vi.fn(),
@@ -97,12 +109,11 @@ beforeEach(() => {
   // with the claimed-session id flowing through. No need to actually
   // execute anything; we assert the inputs.
   runSpy = vi.spyOn(AgentSession.prototype, "run").mockImplementation(
-    async function (this: AgentSession, input) {
-      return makeSession({
+    async (input: AgentSessionRunInput) =>
+      makeSession({
         id: input.sessionId ?? "sess_test",
         agent_id: input.agentId,
-      });
-    } as unknown as AgentSession["run"],
+      }),
   );
 });
 

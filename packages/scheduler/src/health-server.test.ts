@@ -8,9 +8,12 @@ function fakeWorker(
   return { status: () => status } as unknown as TaskExecutionWorker;
 }
 
-async function getJson(port: number, path: string) {
+async function getJson(
+  port: number,
+  path: string,
+): Promise<{ status: number; body: Record<string, unknown> }> {
   const res = await fetch(`http://localhost:${port}${path}`);
-  return { status: res.status, body: await res.json() };
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
 
 describe("ExecutorHealthServer", () => {

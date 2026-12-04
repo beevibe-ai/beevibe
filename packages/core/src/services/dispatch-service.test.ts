@@ -47,6 +47,7 @@ beforeEach(() => {
     findTopLevelForOwner: vi.fn(),
     findSubordinates: vi.fn(),
     findPeers: vi.fn(),
+    findDescendantIds: vi.fn(),
     findParent: vi.fn(),
     findByLevel: vi.fn(),
     create: vi.fn(),
@@ -60,6 +61,16 @@ beforeEach(() => {
     listForAgent: vi.fn(),
     countRunningByAgent: vi.fn(),
     listRunningWithPid: vi.fn(),
+    findLatestForAgentInRoom: vi.fn(),
+    listChatForAgent: vi.fn(),
+    softDeleteChatChain: vi.fn(),
+    listDaemonOrphaned: vi.fn(),
+    listPendingForRuntimeIds: vi.fn(),
+    listRunningInRoom: vi.fn(),
+    countOwnedByDaemon: vi.fn(),
+    claimNextForRuntime: vi.fn(),
+    claimNextForServerFallback: vi.fn(),
+    cancelPendingForTask: vi.fn(),
     create: vi.fn().mockImplementation(async (input) =>
       makeSession({ id: input.id, agent_id: input.agent_id, ...input }),
     ),
@@ -189,7 +200,7 @@ describe("DispatchService.dispatchTask", () => {
     const reason: ResumeReason = {
       kind: "post_escalation",
       role: "initiator",
-      resolution: { title: "T", description: "D", proposals: [], notes: "" },
+      resolution: { title: "T", description: "D", source: "human" },
       prior_session_id: "sess_neg",
     };
 

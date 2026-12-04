@@ -28,6 +28,13 @@ interface ContentBlock {
   id?: string;
   tool_use_id?: string;
   content?: unknown;
+  /**
+   * Extended-thinking blocks (`type: "thinking"`). Declared so the wire
+   * shape is complete — `extractStepEvents` deliberately skips them, since
+   * reasoning is not a step the user should see in the activity feed.
+   */
+  thinking?: string;
+  signature?: string;
 }
 
 export interface StreamJsonMessage {

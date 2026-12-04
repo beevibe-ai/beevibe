@@ -71,6 +71,8 @@ beforeEach(() => {
     findTopLevelForOwner: vi.fn(),
     findSubordinates: vi.fn(),
     findPeers: vi.fn(),
+    findDescendantIds: vi.fn(),
+    findParent: vi.fn(),
     findByLevel: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -83,6 +85,16 @@ beforeEach(() => {
     listForAgent: vi.fn(),
     countRunningByAgent: vi.fn(),
     listRunningWithPid: vi.fn(),
+    findLatestForAgentInRoom: vi.fn(),
+    listChatForAgent: vi.fn(),
+    softDeleteChatChain: vi.fn(),
+    listDaemonOrphaned: vi.fn(),
+    listPendingForRuntimeIds: vi.fn(),
+    listRunningInRoom: vi.fn(),
+    countOwnedByDaemon: vi.fn(),
+    claimNextForRuntime: vi.fn(),
+    claimNextForServerFallback: vi.fn(),
+    cancelPendingForTask: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
   };
@@ -101,9 +113,11 @@ beforeEach(() => {
     execute: vi.fn(),
     healthCheck: vi.fn(),
     shutdown: vi.fn(),
+    skillsDir: vi.fn<AgentRuntime["skillsDir"]>().mockReturnValue("/tmp/skills"),
   };
   memoryAgent = {
     prepareBriefing: vi.fn(),
+    prepareCoreOnly: vi.fn(),
     searchArchival: vi.fn<MemoryAgent["searchArchival"]>().mockResolvedValue(""),
     // Default to a resolved promise so the fire-and-forget .catch() has something to chain.
     onTaskComplete: vi.fn<MemoryAgent["onTaskComplete"]>().mockResolvedValue(),

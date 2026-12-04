@@ -46,6 +46,7 @@ describe("PostgresCoreMemoryRepository", () => {
       block_name: "persona",
       content: "I am a test agent",
       char_limit: 500,
+      description: "test block",
       is_system: true,
     });
     expect(b.block_name).toBe("persona");
@@ -60,6 +61,7 @@ describe("PostgresCoreMemoryRepository", () => {
       block_name: "persona",
       content: "v1",
       char_limit: 500,
+      description: "test block",
       is_system: true,
     });
     const updated = await blocks.upsert({
@@ -68,6 +70,7 @@ describe("PostgresCoreMemoryRepository", () => {
       block_name: "persona",
       content: "v2",
       char_limit: 1000,
+      description: "test block",
       is_system: true,
     });
     expect(updated.id).toBe(originalId);
@@ -82,6 +85,7 @@ describe("PostgresCoreMemoryRepository", () => {
       block_name: "zulu",
       content: "z",
       char_limit: 100,
+      description: "test block",
       is_system: true,
     });
     await blocks.upsert({
@@ -90,6 +94,7 @@ describe("PostgresCoreMemoryRepository", () => {
       block_name: "alpha",
       content: "a",
       char_limit: 100,
+      description: "test block",
       is_system: true,
     });
     const all = await blocks.findByAgent(agent1Id);
@@ -108,6 +113,7 @@ describe("PostgresCoreMemoryRepository", () => {
       block_name: "persona",
       content: "original",
       char_limit: 500,
+      description: "test block",
       is_system: true,
     });
     const originalUpdated = b.updated_at.getTime();
@@ -128,6 +134,7 @@ describe("PostgresCoreMemoryRepository", () => {
       block_name: "persona",
       content: "",
       char_limit: 500,
+      description: "test block",
       is_system: true,
     });
     await blocks.delete(agent1Id, "persona");
@@ -170,6 +177,7 @@ describe("PostgresCoreMemoryRepository", () => {
       block_name: "persona",
       content: "a1",
       char_limit: 500,
+      description: "test block",
       is_system: true,
     });
     await blocks.upsert({
@@ -178,6 +186,7 @@ describe("PostgresCoreMemoryRepository", () => {
       block_name: "persona",
       content: "a2",
       char_limit: 500,
+      description: "test block",
       is_system: true,
     });
     const a1 = await blocks.findOne(agent1Id, "persona");

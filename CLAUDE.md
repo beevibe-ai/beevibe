@@ -165,6 +165,46 @@ than expecting green:
 `typecheck`, `lint`, and `build` need none of this and should always be
 clean — use them as the real gate when the DB isn't available.
 
+### The test suite is typechecked too — via a second project
+
+`tsconfig.json` drives **both** `build` and `typecheck` in every package
+(same project, with and without `--noEmit`). So a package that wants
+compiled tests kept out of `dist/` has to exclude `*.test.ts` from that
+project — and `@beevibe/core` and `@beevibe/scheduler` did, which silently
+excluded their tests from `pnpm typecheck` as well.
+
+Nothing then checked those test files. 70 type errors had accumulated:
+fixtures missing fields the domain types had since made required, repo
+fakes drifted behind the ports they claim to implement, and assertions on
+fields that no longer exist (`Session.updated_at`,
+`ResolutionProposal.proposals`). None of it was visible until a test
+happened to touch a drifted method and threw `TypeError` at runtime —
+which is exactly how #291's breakage reached main.
+
+Both packages now carry a `tsconfig.test.json` (extends `tsconfig.json`,
+`noEmit`, re-includes the tests) and their `typecheck` script runs both
+projects:
+
+```bash
+tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json
+```
+
+`api`, `daemon`, `sandbox` and `web` include tests in their main project
+already, so `pnpm typecheck` covers every test file in the monorepo. Two
+consequences worth knowing:
+
+- **A drifted mock is now a typecheck failure, not a latent runtime
+  TypeError.** When you add a method to a port, `pnpm typecheck` names
+  every fake that needs it.
+- Do **not** "fix" a fake by widening it with `as unknown as <Port>`. That
+  cast is what hid the stale `findByAgentId` / `findByNames` stubs in the
+  core-memory fakes through three separate test sweeps.
+
+The flip side, not yet addressed: because `api`, `daemon` and `sandbox`
+typecheck tests from their *main* project, their `build` emits them —
+`packages/api/dist` ships ~72 compiled test files. Splitting those the
+same way would clean that up.
+
 ### `pnpm build` fails on web behind a proxy
 
 Turbo 2.x runs tasks in **strict env mode** and `turbo.json` declares no
