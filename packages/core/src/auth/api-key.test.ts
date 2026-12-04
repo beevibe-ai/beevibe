@@ -38,6 +38,7 @@ function makePerson(overrides: Partial<Person> = {}): Person {
   return {
     id: "person_1",
     name: "Alice",
+    capability_network_enabled: true,
     created_at: new Date(),
     updated_at: new Date(),
     ...overrides,
@@ -173,7 +174,12 @@ describe("lookupApiKey — bv_u_ (human) path", () => {
       makeAgent({ hierarchy_level: "org" }),
     );
     const out = await lookupApiKey({ agentRepo, personRepo }, "bv_u_org");
-    expect(out?.hierarchyLevel).toBe("org");
+    expect(out).toEqual({
+      source: "human",
+      agentId: "agent_1",
+      hierarchyLevel: "org",
+      personId: "person_1",
+    });
   });
 });
 

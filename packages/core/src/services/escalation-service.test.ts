@@ -86,6 +86,7 @@ beforeEach(() => {
     list: vi.fn(),
     listByAssignee: vi.fn(),
     listAssignable: vi.fn(),
+    findByIds: vi.fn(),
     claimById: vi.fn(),
     listReviewQueue: vi.fn(),
     countChildrenNotComplete: vi.fn(),
@@ -111,6 +112,7 @@ beforeEach(() => {
     findTopLevelForOwner: vi.fn(),
     findSubordinates: vi.fn(),
     findPeers: vi.fn(),
+    findDescendantIds: vi.fn(),
     findParent: vi.fn(),
     findByLevel: vi.fn(),
     create: vi.fn(),
@@ -618,8 +620,8 @@ describe("EscalationService.resolve — dispatch wiring", () => {
     const initiator = calls.find((c) => c.agentId === "agent_a")!;
     const counterparty = calls.find((c) => c.agentId === "agent_b")!;
 
-    expect(initiator.task.id).toBe(result.initiatorTaskId);
-    expect(counterparty.task.id).toBe(result.counterpartyTaskId);
+    expect(initiator.task?.id).toBe(result.initiatorTaskId);
+    expect(counterparty.task?.id).toBe(result.counterpartyTaskId);
     expect(initiator.intent).toContain(result.initiatorTaskId);
     expect(counterparty.intent).toContain(result.counterpartyTaskId);
   });

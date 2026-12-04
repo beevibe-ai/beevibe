@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { RuntimeContext, RuntimeStep } from "../../ports/runtime.js";
@@ -44,7 +45,7 @@ const MOCK_OK: CliProcessResult = {
   truncated: false,
 };
 
-let runCliSpy: ReturnType<typeof vi.spyOn>;
+let runCliSpy: MockInstance<typeof spawnModule.runCliProcess>;
 let lastOptions: CliProcessOptions | undefined;
 
 function mockRunCli(result: CliProcessResult = MOCK_OK): void {

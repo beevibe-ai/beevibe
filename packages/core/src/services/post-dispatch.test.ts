@@ -66,6 +66,7 @@ beforeEach(() => {
     list: vi.fn(),
     listByAssignee: vi.fn(),
     listAssignable: vi.fn(),
+    findByIds: vi.fn(),
     claimById: vi.fn(),
     listReviewQueue: vi.fn(),
     countChildrenNotComplete: vi.fn(),

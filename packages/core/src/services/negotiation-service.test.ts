@@ -64,6 +64,7 @@ beforeEach(() => {
     findTopLevelForOwner: vi.fn(),
     findSubordinates: vi.fn(),
     findPeers: vi.fn(),
+    findDescendantIds: vi.fn(),
     findParent: vi.fn(),
     findByLevel: vi.fn(),
     create: vi.fn(),

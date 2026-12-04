@@ -108,8 +108,8 @@ describe("getReferencedRepos", () => {
     });
     const out = await getReferencedRepos("t_1", "person_a", deps);
     expect(out).toHaveLength(1);
-    expect(out[0].url).toBe("https://github.com/karpathy/llm.c");
-    expect(out[0].occurrences).toBe(2);
+    expect(out[0]?.url).toBe("https://github.com/karpathy/llm.c");
+    expect(out[0]?.occurrences).toBe(2);
   });
 
   it("strips .git suffix", async () => {
@@ -139,7 +139,7 @@ describe("getReferencedRepos", () => {
     });
     const out = await getReferencedRepos("t_1", "person_a", deps);
     expect(out).toHaveLength(1);
-    expect(out[0].owner).toBe("karpathy");
+    expect(out[0]?.owner).toBe("karpathy");
   });
 
   it("scans work product summary and body", async () => {
@@ -156,8 +156,8 @@ describe("getReferencedRepos", () => {
     });
     const out = await getReferencedRepos("t_1", "person_a", deps);
     expect(out).toHaveLength(1);
-    expect(out[0].url).toBe("https://github.com/foo/audited-repo");
-    expect(out[0].occurrences).toBe(2);
+    expect(out[0]?.url).toBe("https://github.com/foo/audited-repo");
+    expect(out[0]?.occurrences).toBe(2);
   });
 
   it("marks already_saved when caller owns a learned_skill for that URL", async () => {
@@ -182,7 +182,7 @@ describe("getReferencedRepos", () => {
       ],
     });
     const out = await getReferencedRepos("t_1", "person_a", deps);
-    expect(out[0].already_saved).toBe(true);
+    expect(out[0]?.already_saved).toBe(true);
   });
 
   it("sorts by occurrences descending", async () => {

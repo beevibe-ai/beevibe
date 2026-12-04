@@ -1,0 +1,17 @@
+// Typecheck-only project for the test suite.
+//
+// `tsconfig.json` drives BOTH `build` and `typecheck` (same project, with
+// and without --noEmit), so it must exclude `*.test.ts` to keep compiled
+// tests out of `dist/`. That exclusion also hid the tests from
+// `pnpm typecheck` — stale fixtures, drifted repo fakes and assertions on
+// removed fields accumulated silently and only ever surfaced as runtime
+// TypeErrors. This project re-includes them with noEmit so `pnpm typecheck`
+// covers the tests without polluting the build output.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["dist", "node_modules"]
+}

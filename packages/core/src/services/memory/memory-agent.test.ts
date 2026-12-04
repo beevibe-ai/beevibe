@@ -15,6 +15,7 @@ function makeBlock(name: string, content: string): CoreMemoryBlock {
     block_name: name,
     content,
     char_limit: 2000,
+    description: "",
     is_system: true,
     created_at: new Date(),
     updated_at: new Date(),
@@ -408,7 +409,7 @@ describe("MemoryAgent.onTaskComplete", () => {
       await auditedAgent.onTaskComplete("sess_X");
 
       expect(promotionEventRepo.create).toHaveBeenCalledOnce();
-      const arg = vi.mocked(promotionEventRepo.create).mock.calls[0][0];
+      const arg = vi.mocked(promotionEventRepo.create).mock.calls[0]?.[0];
       expect(arg).toMatchObject({
         fact_id: "fact_a",
         from_scope: "ic",
@@ -418,7 +419,7 @@ describe("MemoryAgent.onTaskComplete", () => {
         source_session_ids: ["sess_X"],
         rejected: false,
       });
-      expect(arg.id).toMatch(/^mpe_/);
+      expect(arg?.id).toMatch(/^mpe_/);
     });
 
     it("writes a rejected event with to_scope = from_scope when promoter declines", async () => {
@@ -434,7 +435,7 @@ describe("MemoryAgent.onTaskComplete", () => {
       await auditedAgent.onTaskComplete("sess_X");
 
       expect(promotionEventRepo.create).toHaveBeenCalledOnce();
-      const arg = vi.mocked(promotionEventRepo.create).mock.calls[0][0];
+      const arg = vi.mocked(promotionEventRepo.create).mock.calls[0]?.[0];
       expect(arg).toMatchObject({
         fact_id: "fact_b",
         from_scope: "ic",
