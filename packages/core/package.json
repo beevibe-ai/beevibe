@@ -98,6 +98,10 @@
       "types": "./dist/services/post-dispatch.d.ts",
       "default": "./dist/services/post-dispatch.js"
     },
+    "./services/poll-loop": {
+      "types": "./dist/services/poll-loop.d.ts",
+      "default": "./dist/services/poll-loop.js"
+    },
     "./services/watch-service": {
       "types": "./dist/services/watch-service.d.ts",
       "default": "./dist/services/watch-service.js"

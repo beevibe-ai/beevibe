@@ -9,6 +9,7 @@ import type {
   WorkspaceManager,
 } from "@beevibe/core";
 import { transitionTaskOnClaim } from "@beevibe/core/services/dispatch-service";
+import { PollLoop } from "@beevibe/core/services/poll-loop";
 
 /**
  * Default poll interval. Matches the old repo's `POLL_INTERVAL_MS`.
@@ -61,8 +62,7 @@ export interface TaskExecutionWorkerConfig {
  * worker doesn't touch any of that.
  */
 export class TaskExecutionWorker {
-  private running = false;
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly loop: PollLoop;
   private inFlight = new Map<string, AbortController>();
   private lastPollAt: Date | null = null;
   private readonly pollIntervalMs: number;
@@ -72,6 +72,11 @@ export class TaskExecutionWorker {
     this.pollIntervalMs = config.pollIntervalMs ?? DEFAULT_POLL_MS;
     this.onError =
       config.onError ?? ((err) => console.error("[worker] dispatch error:", err));
+    this.loop = new PollLoop({
+      tick: () => this.poll(),
+      intervalMs: this.pollIntervalMs,
+      onError: this.onError,
+    });
   }
 
   /**
@@ -86,7 +91,7 @@ export class TaskExecutionWorker {
     pollIntervalMs: number;
   } {
     return {
-      running: this.running,
+      running: this.loop.isRunning,
       lastPollAt: this.lastPollAt,
       inFlightCount: this.inFlight.size,
       pollIntervalMs: this.pollIntervalMs,
@@ -97,12 +102,7 @@ export class TaskExecutionWorker {
    * Begin polling. Fires an immediate first poll, then every `pollIntervalMs`.
    */
   async start(): Promise<void> {
-    if (this.running) return;
-    this.running = true;
-    await this.poll();
-    this.pollTimer = setInterval(() => {
-      void this.poll().catch(this.onError);
-    }, this.pollIntervalMs);
+    await this.loop.start();
   }
 
   /**
@@ -111,11 +111,7 @@ export class TaskExecutionWorker {
    * after calling stop().
    */
   async stop(): Promise<void> {
-    this.running = false;
-    if (this.pollTimer) {
-      clearInterval(this.pollTimer);
-      this.pollTimer = null;
-    }
+    this.loop.stop();
     for (const controller of this.inFlight.values()) {
       controller.abort();
     }
@@ -124,7 +120,7 @@ export class TaskExecutionWorker {
 
   /** One complete poll cycle: reap → dispatch. Public for testing. */
   async poll(): Promise<void> {
-    if (!this.running) return;
+    if (!this.loop.isRunning) return;
     this.lastPollAt = new Date();
     await this.reapOrphanedSessions();
     await this.dispatchReady();
@@ -186,7 +182,7 @@ export class TaskExecutionWorker {
     // (legacy / agent without preferred_runtime_id). Daemon-bound
     // sessions (runtime_id set) are claimed by the matching daemon via
     // /runtime/claim — never reach this loop.
-    while (this.running) {
+    while (this.loop.isRunning) {
       const session = await this.config.sessionRepo.claimNextForServerFallback();
       if (!session) break;
       if (this.inFlight.has(session.id)) continue;

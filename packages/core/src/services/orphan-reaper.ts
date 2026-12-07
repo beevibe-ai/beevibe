@@ -36,6 +36,7 @@ import type { SessionRepository } from "../ports/session-repo.js";
 import type { TaskRepository } from "../ports/task-repo.js";
 import type { DispatchService } from "./dispatch-service.js";
 import { buildIntent } from "./agent-session.js";
+import { PollLoop } from "./poll-loop.js";
 
 export const DEFAULT_REAPER_POLL_MS = 60_000;
 export const DEFAULT_SESSION_STALE_SECONDS = 5 * 60;
@@ -67,8 +68,7 @@ const REAP_REQUEUE: Partial<Record<TaskStatus, TaskStatus>> = {
 };
 
 export class DaemonOrphanReaper {
-  private running = false;
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly loop: PollLoop;
   private readonly pollIntervalMs: number;
   private readonly sessionStaleSeconds: number;
   private readonly runtimeHeartbeatStaleSeconds: number;
@@ -84,23 +84,19 @@ export class DaemonOrphanReaper {
     this.onError =
       config.onError ??
       ((err) => console.error("[daemon-orphan-reaper]", err));
+    this.loop = new PollLoop({
+      tick: () => this.tick(),
+      intervalMs: this.pollIntervalMs,
+      onError: this.onError,
+    });
   }
 
   async start(): Promise<void> {
-    if (this.running) return;
-    this.running = true;
-    await this.tick();
-    this.pollTimer = setInterval(() => {
-      void this.tick().catch(this.onError);
-    }, this.pollIntervalMs);
+    await this.loop.start();
   }
 
   async stop(): Promise<void> {
-    this.running = false;
-    if (this.pollTimer) {
-      clearInterval(this.pollTimer);
-      this.pollTimer = null;
-    }
+    this.loop.stop();
   }
 
   /** One reap pass. Public for tests. */

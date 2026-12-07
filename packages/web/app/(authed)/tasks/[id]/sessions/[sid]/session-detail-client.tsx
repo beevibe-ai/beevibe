@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { ChevronRight, Terminal } from "lucide-react";
+import { Terminal } from "lucide-react";
 import { useSession } from "@/lib/hooks/use-sessions";
 import { Avatar } from "@/components/avatar";
 import { HierChip } from "@/components/hier-chip";
@@ -9,6 +8,7 @@ import { SessionStatusPill } from "@/components/detail/status-pill";
 import { ClickToCopyId } from "@/components/detail/click-to-copy-id";
 import { DetailGate } from "@/components/detail/detail-gate";
 import { FooterField } from "@/components/detail/footer-field";
+import { TaskBreadcrumbs } from "@/components/detail/task-breadcrumbs";
 import { BriefingComposer } from "@/components/sessions/briefing-composer";
 import { Transcript } from "@/components/sessions/transcript";
 import { Skeleton } from "@/components/skeleton";
@@ -26,10 +26,11 @@ export function SessionDetailClient({ taskId, sessionShortId }: Props) {
   return (
     <DetailGate
       nav={
-        <Breadcrumbs
+        <TaskBreadcrumbs
           taskId={taskId}
-          taskTitle={query.data?.task_title ?? null}
-          sessionShortId={sessionShortId}
+          taskTitle={query.data?.task_title ?? shortId(taskId)}
+          leaf={sessionShortId}
+          leafClassName="font-mono"
         />
       }
       icon={Terminal}
@@ -46,36 +47,6 @@ export function SessionDetailClient({ taskId, sessionShortId }: Props) {
     >
       {(session) => <SessionDetailBody session={session} taskId={taskId} />}
     </DetailGate>
-  );
-}
-
-function Breadcrumbs({
-  taskId,
-  taskTitle,
-  sessionShortId,
-}: {
-  taskId: string;
-  taskTitle: string | null;
-  sessionShortId: string;
-}) {
-  return (
-    <nav
-      aria-label="Breadcrumb"
-      className="flex items-center gap-1.5 text-xs text-muted-foreground mb-4"
-    >
-      <Link href="/tasks" className="hover:text-foreground transition-colors">
-        Tasks
-      </Link>
-      <ChevronRight className="h-3 w-3" />
-      <Link
-        href={`/tasks/${taskId}`}
-        className="hover:text-foreground transition-colors max-w-[18rem] truncate"
-      >
-        {taskTitle ?? shortId(taskId)}
-      </Link>
-      <ChevronRight className="h-3 w-3" />
-      <span className="font-mono text-foreground/80">{sessionShortId}</span>
-    </nav>
   );
 }
 
