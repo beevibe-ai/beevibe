@@ -52,3 +52,40 @@ export function defaultTryGoal(opts: {
   const trimmed = desc.length > 160 ? desc.slice(0, 157) + "…" : desc;
   return `${head} Context: ${trimmed}`;
 }
+
+/**
+ * The `owner`, repo `name` and `owner/name` slug of a repo URL, parsed once.
+ *
+ * Every capability surface stores repos as a full
+ * `https://github.com/<owner>/<name>` URL but renders a shortened label, and
+ * each one used to strip the prefix and split by hand. Three copies of that
+ * two-line parse had already drifted into disagreement: `capabilities-client`
+ * and `run-card` both called their helper `repoName` while returning
+ * different things — the bare repo (`pdfplumber`) in one and the full slug
+ * (`jsvine/pdfplumber`) in the other — and `CandidateRow` re-ran the same
+ * `replace().split()` a third time just to recover the owner.
+ *
+ * Returning all three fields from one parse lets each call site name the part
+ * it actually wants, so "which label does `repoName` mean here?" stops being
+ * a question you answer by reading the file.
+ *
+ * Shape-tolerant on purpose: these URLs arrive from trending JSON and from
+ * model-authored `find_repo` output, so a value missing the prefix or the
+ * second segment still has to render something rather than throw. A URL with
+ * no repo segment (`https://github.com/jsvine`) reports that owner as the
+ * `name` too, which is what the previous `parts[1] ?? parts[0]` did.
+ */
+export interface RepoUrlParts {
+  owner: string;
+  name: string;
+  /** `owner/name` — the two-segment label, not a canonical URL. */
+  slug: string;
+}
+
+export function parseRepoUrl(url: string): RepoUrlParts {
+  const parts = url.replace("https://github.com/", "").split("/");
+  // `String.split` always yields at least one element, so `parts[0]` is only
+  // ever `undefined` to the type checker — never at runtime.
+  const owner = parts[0] ?? "";
+  return { owner, name: parts[1] ?? owner, slug: parts.slice(0, 2).join("/") };
+}
