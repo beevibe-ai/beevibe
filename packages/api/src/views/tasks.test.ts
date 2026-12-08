@@ -175,4 +175,106 @@ describe("getTask", () => {
     expect(detail?.work_products).toHaveLength(1);
     expect(detail?.work_products[0]?.title).toBe("PR #42");
   });
+
+  it("maps every work_product column, nulls included", async () => {
+    // The view runs its own `SELECT * FROM work_product` and maps the row
+    // with core's `rowToWorkProduct` rather than a local copy. Pin the
+    // whole mapped shape so a column added to the table (or a change to
+    // the shared mapper) can't silently drop a field from this DTO.
+    const createdAt = new Date("2026-04-30T10:00:00Z");
+    const updatedAt = new Date("2026-04-30T11:00:00Z");
+    const pool = makeMockPool([
+      [
+        {
+          id: "task_001",
+          title: "t",
+          description: null,
+          status: "review",
+          priority: "high",
+          assignee_id: null,
+          creator_id: "per_x",
+          creator_type: "person",
+          parent_task_id: null,
+          result_summary: null,
+          blocker_agent_id: null,
+          blocker_reason: null,
+          repo_url: null,
+          next_dispatch_context: null,
+          created_at: createdAt,
+          updated_at: updatedAt,
+          assignee_name: null,
+          assignee_hier: null,
+          creator_label: "Weijia",
+          session_count: 0,
+          work_product_count: 2,
+          latest_session_id: null,
+          latest_session_status: null,
+          latest_session_started_at: null,
+          latest_session_completed_at: null,
+          latest_session_agent_label: null,
+        },
+      ],
+      [],
+      [
+        {
+          id: "wp_full",
+          task_id: "task_001",
+          agent_id: "agt_a",
+          type: "pull_request",
+          title: "Every field set",
+          summary: "a summary",
+          body: "a body",
+          url: "https://github.com/foo/bar/pull/42",
+          provider: "github",
+          external_id: "42",
+          metadata: { reviewers: 2 },
+          created_at: createdAt,
+          updated_at: updatedAt,
+        },
+        {
+          id: "wp_sparse",
+          task_id: "task_001",
+          agent_id: "agt_a",
+          type: "note",
+          title: "Nullable fields null",
+          summary: null,
+          body: null,
+          url: null,
+          provider: null,
+          external_id: null,
+          metadata: null,
+          created_at: createdAt,
+          updated_at: updatedAt,
+        },
+      ],
+    ]);
+
+    const detail = await getTask(pool, "task_001");
+
+    expect(detail?.work_products[0]).toEqual({
+      id: "wp_full",
+      task_id: "task_001",
+      agent_id: "agt_a",
+      type: "pull_request",
+      title: "Every field set",
+      summary: "a summary",
+      body: "a body",
+      url: "https://github.com/foo/bar/pull/42",
+      provider: "github",
+      external_id: "42",
+      metadata: { reviewers: 2 },
+      created_at: createdAt,
+      updated_at: updatedAt,
+    });
+
+    // Every nullable column becomes `undefined`, not `null` — the wire
+    // contract omits them rather than serializing nulls.
+    const sparse = detail?.work_products[1];
+    expect(sparse?.summary).toBeUndefined();
+    expect(sparse?.body).toBeUndefined();
+    expect(sparse?.url).toBeUndefined();
+    expect(sparse?.provider).toBeUndefined();
+    expect(sparse?.external_id).toBeUndefined();
+    expect(sparse?.metadata).toBeUndefined();
+  });
 });

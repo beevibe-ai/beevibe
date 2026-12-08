@@ -104,7 +104,16 @@ export class PostgresWorkProductRepository implements WorkProductRepository {
   }
 }
 
-function rowToWorkProduct(row: WorkProductRow): WorkProduct {
+/**
+ * Canonical `work_product` row -> domain mapper.
+ *
+ * Exported because the api's task-detail view runs its own
+ * `SELECT * FROM work_product` (the view layer composes DTOs straight
+ * from SQL rather than going through this repo) and used to hand-roll a
+ * field-for-field copy of this mapping. Adding a column to the table
+ * then meant editing both, so the view imports this instead.
+ */
+export function rowToWorkProduct(row: WorkProductRow): WorkProduct {
   return {
     id: row.id,
     task_id: row.task_id,
