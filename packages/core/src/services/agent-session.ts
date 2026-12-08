@@ -17,12 +17,16 @@ import {
   type SessionSurfaceKind,
 } from "./spawn-prep.js";
 
+/**
+ * Public re-export surface of `@beevibe/core/services/agent-session`.
+ *
+ * Only the spawn-prep helpers the api actually composes with belong here
+ * (`/runtime/claim` in `runtime/router.ts`, the MCP `instructions` string in
+ * `tools/instructions.ts`, room turns in `routes/room.ts`). The prompt-text
+ * constants are consumed through `composeSystemPromptAppend`, so they stay
+ * internal to `spawn-prep.ts` rather than being mirrored here.
+ */
 export {
-  BEEVIBE_LIFECYCLE_REMINDER_TASK,
-  BEEVIBE_LIFECYCLE_REMINDER_CHAT,
-  BEEVIBE_MEMORY_REMINDER,
-  CHAT_DIRECTIVES,
-  ONBOARDING_DIRECTIVES,
   composeIntent,
   composeSystemPromptAppend,
   teamAgentRoutingDirective,
