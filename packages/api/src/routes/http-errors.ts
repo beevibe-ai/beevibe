@@ -150,3 +150,55 @@ export function makeErrorHandler(
     });
   };
 }
+
+/**
+ * A domain error class and the HTTP answer it maps to.
+ *
+ * `error` is matched with `instanceof`, so the class itself goes here,
+ * not a name — a renamed class is a compile error rather than a 500 that
+ * used to be a 404.
+ */
+export interface DomainErrorMapping {
+  error: abstract new (...args: never[]) => Error;
+  status: number;
+  /** The `error` field of the response body — part of the wire contract. */
+  code: string;
+}
+
+/**
+ * The error handler four routers grew independently: walk a short list of
+ * domain error classes, answer the first match with its own status and
+ * code, and fall through to {@link makeErrorHandler}'s 500 for anything
+ * unrecognized.
+ *
+ * `view` did exactly this and called `makeErrorHandler` for the tail.
+ * `task`, `escalation` and `negotiation` did the same walk but re-inlined
+ * the tail — three more copies of the log-then-500 block, which is three
+ * more places to edit if the error envelope ever moves, and the reason
+ * `makeErrorHandler` existed in the first place.
+ *
+ * Every mapping in use answers `{ error: code, message: err.message }`,
+ * so the body shape is fixed here rather than per-mapping. A handler that
+ * needs to say something else should answer inline before delegating, the
+ * way `chat` keeps its own 500.
+ *
+ * `context` is forwarded to the 500 tail, so a router with one handler for
+ * the whole file can omit it and `view` can keep passing a per-call label.
+ */
+export function makeDomainErrorHandler(
+  tag: string,
+  mappings: readonly DomainErrorMapping[],
+): (err: unknown, res: Response, context?: string) => void {
+  const handleUnmapped = makeErrorHandler(tag);
+  return (err, res, context) => {
+    for (const mapping of mappings) {
+      if (err instanceof mapping.error) {
+        res
+          .status(mapping.status)
+          .json({ error: mapping.code, message: (err as Error).message });
+        return;
+      }
+    }
+    handleUnmapped(err, res, context);
+  };
+}
