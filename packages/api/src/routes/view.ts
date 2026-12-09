@@ -63,6 +63,7 @@ import { getAgentNetwork } from "../views/agent-network.js";
 import {
   invalidBody,
   loadOwned,
+  makeDomainErrorHandler,
   makeErrorHandler,
   requireNullableString,
   requireParam,
@@ -70,6 +71,22 @@ import {
 
 /** Every handler below passes a per-call context, e.g. `[view route: task list]`. */
 const handleError = makeErrorHandler("view route");
+
+/**
+ * Scoped variants of `handleError` for the two handler families that map
+ * domain errors of their own. Kept narrow rather than folded into
+ * `handleError`: a `CoreMemory` block error reaching, say, the task-list
+ * handler would mean something has gone badly wrong, and should still
+ * surface as a 500 rather than a plausible-looking 404.
+ */
+const handleCoreMemoryError = makeDomainErrorHandler("view route", [
+  { error: BlockNotFoundError, status: 404, code: "block_not_found" },
+  { error: BlockCharLimitExceededError, status: 400, code: "char_limit_exceeded" },
+]);
+
+const handleShortIdError = makeDomainErrorHandler("view route", [
+  { error: AmbiguousShortIdError, status: 409, code: "ambiguous_short_id" },
+]);
 
 export interface ViewRoutesDeps {
   authMiddleware: RequestHandler;
@@ -345,15 +362,7 @@ export function createViewRouter(deps: ViewRoutesDeps): Router {
       await deps.coreMemory.setContent(id, blockName, body.content);
       res.json({ ok: true });
     } catch (err) {
-      if (err instanceof BlockNotFoundError) {
-        res.status(404).json({ error: "block_not_found", message: err.message });
-        return;
-      }
-      if (err instanceof BlockCharLimitExceededError) {
-        res.status(400).json({ error: "char_limit_exceeded", message: err.message });
-        return;
-      }
-      handleError(err, res, "agent core_memory update");
+      handleCoreMemoryError(err, res, "agent core_memory update");
     }
   });
 
@@ -402,11 +411,7 @@ export function createViewRouter(deps: ViewRoutesDeps): Router {
         }
         res.json(result);
       } catch (err) {
-        if (err instanceof AmbiguousShortIdError) {
-          res.status(409).json({ error: "ambiguous_short_id", message: err.message });
-          return;
-        }
-        handleError(err, res, errorLabel);
+        handleShortIdError(err, res, errorLabel);
       }
     };
 

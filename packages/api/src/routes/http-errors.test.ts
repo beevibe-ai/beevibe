@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import {
   invalidBody,
   loadOwned,
+  makeDomainErrorHandler,
   requireNullableString,
   requireParam,
 } from "./http-errors.js";
@@ -217,5 +218,78 @@ describe("requireNullableString", () => {
     expect(res.body).toMatchObject({
       message: "expected { runtime_id: string | null }",
     });
+  });
+});
+
+class NotFound extends Error {}
+class Conflict extends Error {}
+class SubclassOfNotFound extends NotFound {}
+
+const handle = makeDomainErrorHandler("test route", [
+  { error: NotFound, status: 404, code: "thing_not_found" },
+  { error: Conflict, status: 409, code: "invalid_state" },
+]);
+
+describe("makeDomainErrorHandler", () => {
+  it("answers a mapped error with its status, code and own message", () => {
+    const res = fakeRes();
+    handle(new NotFound("thing_7 is gone"), res);
+    expect(res.statusCode).toBe(404);
+    expect(res.body).toEqual({ error: "thing_not_found", message: "thing_7 is gone" });
+  });
+
+  it("walks the list, so a later mapping still matches", () => {
+    const res = fakeRes();
+    handle(new Conflict("already resolved"), res);
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toEqual({ error: "invalid_state", message: "already resolved" });
+  });
+
+  it("matches a subclass of a mapped error", () => {
+    const res = fakeRes();
+    handle(new SubclassOfNotFound("narrower"), res);
+    expect(res.statusCode).toBe(404);
+  });
+
+  it("falls through to the shared 500 for an unmapped error", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    handle(new Error("boom"), res);
+    expect(res.statusCode).toBe(500);
+    expect(res.body).toEqual({ error: "internal_error", message: "boom" });
+    expect(spy).toHaveBeenCalledWith("[test route]", expect.any(Error));
+    spy.mockRestore();
+  });
+
+  it("stringifies a non-Error throw on the 500 path", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    handle("just a string", res);
+    expect(res.body).toEqual({ error: "internal_error", message: "just a string" });
+    spy.mockRestore();
+  });
+
+  it("forwards `context` into the 500 log tag only", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    handle(new Error("boom"), res, "thing detail");
+    expect(spy).toHaveBeenCalledWith("[test route: thing detail]", expect.any(Error));
+    spy.mockRestore();
+  });
+
+  it("does not log a mapped error — it is an expected answer, not a fault", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    handle(new NotFound("gone"), fakeRes(), "thing detail");
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("with no mappings behaves exactly like the plain 500 handler", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    makeDomainErrorHandler("bare route", [])(new NotFound("gone"), res);
+    expect(res.statusCode).toBe(500);
+    expect(res.body).toEqual({ error: "internal_error", message: "gone" });
+    spy.mockRestore();
   });
 });
