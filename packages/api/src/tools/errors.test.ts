@@ -4,7 +4,7 @@ import {
   MeshCapacityError,
   MeshMaxRoundsError,
 } from "../mesh/types.js";
-import { toolError, toolErrorFromThrown } from "./errors.js";
+import { bareToolError, toolError, toolErrorFromThrown } from "./errors.js";
 
 describe("toolError", () => {
   it("puts the code in `error` and the human text in `message`", () => {
@@ -19,6 +19,35 @@ describe("toolError", () => {
       content: { error: "watch_validation", message: "bad mode", mode: "nope" },
       isError: true,
     });
+  });
+});
+
+describe("bareToolError", () => {
+  it("puts the whole payload in `error` with no `message` key", () => {
+    const result = bareToolError("task_id required");
+    expect(result).toEqual({
+      content: { error: "task_id required" },
+      isError: true,
+    });
+    expect(result.content).not.toHaveProperty("message");
+  });
+
+  it("merges structured context after the error", () => {
+    expect(bareToolError("task_not_found", { task_id: "task_1" })).toEqual({
+      content: { error: "task_not_found", task_id: "task_1" },
+      isError: true,
+    });
+  });
+
+  it("keeps `error` first so key order matches the hand-written literals", () => {
+    const content = bareToolError("parent_not_found", { agent_id: "agent_1" }).content;
+    expect(Object.keys(content)).toEqual(["error", "agent_id"]);
+  });
+
+  it("does not share the default `extra` object between calls", () => {
+    const first = bareToolError("a");
+    (first.content as Record<string, unknown>).leaked = true;
+    expect(bareToolError("b").content).toEqual({ error: "b" });
   });
 });
 
