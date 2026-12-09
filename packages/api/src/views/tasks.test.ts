@@ -76,8 +76,24 @@ describe("listTasks", () => {
     await listTasks(pool, { lifecycle: "in_review", bypassOwnerScope: true });
     expect(queryMock).toHaveBeenCalledWith(
       expect.any(String),
-      [["review", "blocked"], null, null],
+      [["review"], null, null],
     );
+  });
+
+  // `blocked` and `archived` are lanes of their own, not folded into
+  // in_review / done — see @beevibe/core/domain/task-lifecycle.
+  it.each([
+    ["blocked", ["blocked"]],
+    ["archived", ["failed", "cancelled"]],
+    ["done", ["done"]],
+  ] as const)("resolves the %s lifecycle to %j", async (lifecycle, statuses) => {
+    const pool = makeMockPool([[]]);
+    await listTasks(pool, { lifecycle, bypassOwnerScope: true });
+    expect(pool._spy).toHaveBeenCalledWith(expect.any(String), [
+      [...statuses],
+      null,
+      null,
+    ]);
   });
 
   it("forwards assignee_id when set", async () => {

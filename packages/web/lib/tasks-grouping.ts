@@ -1,62 +1,39 @@
-import type { TaskStatus } from "@beevibe/core";
+import {
+  TASK_LIFECYCLE_OF,
+  TASK_LIFECYCLES,
+  VISIBLE_TASK_LIFECYCLES,
+  isArchivedTaskStatus,
+  type TaskLifecycle,
+} from "@beevibe/core/domain/task-lifecycle";
 import type { TaskListItem } from "@/lib/types/tasks";
 import type { BoardLane } from "@/components/tasks/board-column";
 
-export type Lifecycle =
-  | "pending"
-  | "in_progress"
-  | "blocked"
-  | "in_review"
-  | "done"
-  | "archived";
-
 /**
- * Status → lifecycle lane.
- *
- * - `blocked` lives in its own lane (was previously folded into
- *   In review). Blocked = waiting on an external dependency, semantically
- *   different from "waiting on a human verdict." Different action by the
- *   human reading the board, so different column.
- * - `failed` and `cancelled` are terminal states that aren't success.
- *   They go into the `archived` lane, hidden by default — `Done` should
- *   read as "this shipped." Archive toggle exposes them when the user
- *   wants to see what didn't ship.
+ * Board grouping — lane *presentation* only. Which status belongs in
+ * which lane, and the lane order, come from
+ * `@beevibe/core/domain/task-lifecycle`, shared with the api's
+ * `?lifecycle=` filter so the two can't drift (they had: see that
+ * module's header).
  */
-const LIFECYCLE_OF: Record<TaskStatus, Lifecycle> = {
-  pending: "pending",
-  assigned: "pending",
-  in_progress: "in_progress",
-  revision: "in_progress",
-  needs_revision: "in_progress",
-  review: "in_review",
-  blocked: "blocked",
-  done: "done",
-  failed: "archived",
-  cancelled: "archived",
+
+export type Lifecycle = TaskLifecycle;
+
+const LANE_LABELS: Record<TaskLifecycle, string> = {
+  pending: "Pending",
+  in_progress: "In progress",
+  blocked: "Blocked",
+  in_review: "In review",
+  done: "Done",
+  archived: "Archived",
 };
 
-interface LaneTemplate {
-  key: Lifecycle;
-  label: string;
-  dot: string;
-}
-
-// Workflow-order, left-to-right. Blocked sits between In progress and
-// In review because that's where blockers actually arise — work
-// started, hit an impasse, needs unblocking before it can land in
-// review.
-const VISIBLE_LANES: LaneTemplate[] = [
-  { key: "pending", label: "Pending", dot: "bg-muted-foreground/50" },
-  { key: "in_progress", label: "In progress", dot: "bg-status-running" },
-  { key: "blocked", label: "Blocked", dot: "bg-status-blocked" },
-  { key: "in_review", label: "In review", dot: "bg-status-review" },
-  { key: "done", label: "Done", dot: "bg-status-done" },
-];
-
-const ARCHIVED_LANE: LaneTemplate = {
-  key: "archived",
-  label: "Archived",
-  dot: "bg-muted-foreground/40",
+const LANE_DOTS: Record<TaskLifecycle, string> = {
+  pending: "bg-muted-foreground/50",
+  in_progress: "bg-status-running",
+  blocked: "bg-status-blocked",
+  in_review: "bg-status-review",
+  done: "bg-status-done",
+  archived: "bg-muted-foreground/40",
 };
 
 interface GroupOptions {
@@ -68,22 +45,17 @@ export function groupTasks(
   tasks: TaskListItem[],
   options: GroupOptions = {},
 ): BoardLane[] {
-  const buckets: Record<Lifecycle, TaskListItem[]> = {
-    pending: [],
-    in_progress: [],
-    blocked: [],
-    in_review: [],
-    done: [],
-    archived: [],
-  };
-  for (const t of tasks) buckets[LIFECYCLE_OF[t.status]].push(t);
-  const template = options.showArchived
-    ? [...VISIBLE_LANES, ARCHIVED_LANE]
-    : VISIBLE_LANES;
-  return template.map((l) => ({
-    ...l,
-    count: buckets[l.key].length,
-    tasks: buckets[l.key],
+  const buckets = Object.fromEntries(
+    TASK_LIFECYCLES.map((lane) => [lane, [] as TaskListItem[]]),
+  ) as Record<TaskLifecycle, TaskListItem[]>;
+  for (const t of tasks) buckets[TASK_LIFECYCLE_OF[t.status]].push(t);
+  const lanes = options.showArchived ? TASK_LIFECYCLES : VISIBLE_TASK_LIFECYCLES;
+  return lanes.map((key) => ({
+    key,
+    label: LANE_LABELS[key],
+    dot: LANE_DOTS[key],
+    count: buckets[key].length,
+    tasks: buckets[key],
   }));
 }
 
@@ -91,7 +63,7 @@ export function groupTasks(
 export function countArchivedTasks(tasks: TaskListItem[]): number {
   let n = 0;
   for (const t of tasks) {
-    if (t.status === "failed" || t.status === "cancelled") n += 1;
+    if (isArchivedTaskStatus(t.status)) n += 1;
   }
   return n;
 }
