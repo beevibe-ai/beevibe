@@ -41,6 +41,30 @@ export function toolError(
  * with `extra` carrying whatever context the call site can add (which
  * agent, which request) to an otherwise opaque failure.
  */
+/**
+ * The single-field failure: `{ error: <string> }`, with no separate
+ * `message`.
+ *
+ * Two kinds of call site produce it, and both were writing the literal
+ * out by hand:
+ *
+ *   - a validation complaint whose text *is* the whole payload —
+ *     `"task_id required"`, `` `type must be one of: ${…}` ``. These
+ *     read as prose, not as a code an agent branches on.
+ *   - a bare code carrying structured context instead of prose —
+ *     `{ error: "task_not_found", task_id }`.
+ *
+ * Both are the same envelope, so they share one helper. Reach for
+ * {@link toolError} instead whenever there is a stable code *and* a
+ * human message to go with it.
+ */
+export function bareToolError(
+  error: string,
+  extra: Record<string, unknown> = {},
+): AgentToolResult {
+  return { content: { error, ...extra }, isError: true };
+}
+
 export function toolErrorFromThrown(
   err: unknown,
   extra: Record<string, unknown> = {},
