@@ -11,6 +11,7 @@ import { queryKeys } from "@/lib/hooks/keys";
 import { Skeleton } from "@/components/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { formatRelativeTime, shortId } from "@/lib/format";
+import { LOAD_ERROR_HINT, NOT_CONFIGURED_TITLE, loadErrorTitle, notConfiguredDescription } from "@/lib/gate-copy";
 
 export function RoomsListClient() {
   const queryClient = useQueryClient();
@@ -46,8 +47,8 @@ export function RoomsListClient() {
       <div className="p-6">
         <EmptyState
           icon={MessageCircleMore}
-          title="Web isn't configured"
-          description="Set NEXT_PUBLIC_BV_API_URL and run the api server."
+          title={NOT_CONFIGURED_TITLE}
+          description={notConfiguredDescription("rooms")}
         />
       </div>
     );
@@ -111,8 +112,8 @@ export function RoomsListClient() {
         ) : isError ? (
           <EmptyState
             icon={AlertTriangle}
-            title="Couldn't load rooms"
-            description="Check that the api server is reachable."
+            title={loadErrorTitle("rooms")}
+            description={LOAD_ERROR_HINT}
           />
         ) : (data?.rooms ?? []).length === 0 ? (
           <EmptyState

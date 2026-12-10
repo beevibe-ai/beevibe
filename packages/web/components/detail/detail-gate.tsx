@@ -3,6 +3,12 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, type LucideIcon } from "lucide-react";
 import { isApiConfigured } from "@/lib/api/config";
+import {
+  LOAD_ERROR_HINT,
+  NOT_CONFIGURED_TITLE,
+  loadErrorTitle,
+  notConfiguredDescription,
+} from "@/lib/gate-copy";
 import { DetailShell } from "./detail-shell";
 import { EmptyState } from "@/components/empty-state";
 
@@ -41,6 +47,9 @@ interface Props<T> {
  * and half the pages ended the fetch error with "Check the MCP server logs"
  * while the other half dropped the hint. Both messages are derived from
  * `noun` here, so a page can't word them a fourth way.
+ *
+ * The wording itself now lives in `lib/gate-copy`, shared with `ListGate` —
+ * the same gate for pages that list things instead of showing one row.
  */
 export function DetailGate<T>({ nav, icon, noun, id, query, skeleton, children }: Props<T>) {
   if (!isApiConfigured) {
@@ -48,8 +57,8 @@ export function DetailGate<T>({ nav, icon, noun, id, query, skeleton, children }
       <DetailShell nav={nav}>
         <EmptyState
           icon={icon}
-          title="API not configured"
-          description={`Set NEXT_PUBLIC_BV_API_URL and run the API server to load this ${noun}.`}
+          title={NOT_CONFIGURED_TITLE}
+          description={notConfiguredDescription(`this ${noun}`)}
         />
       </DetailShell>
     );
@@ -65,8 +74,8 @@ export function DetailGate<T>({ nav, icon, noun, id, query, skeleton, children }
       <DetailShell nav={nav}>
         <EmptyState
           icon={AlertTriangle}
-          title={`Couldn't load ${noun}`}
-          description={`${Noun} ${id} could not be fetched. Check the API server logs.`}
+          title={loadErrorTitle(noun)}
+          description={`${Noun} ${id} could not be fetched. ${LOAD_ERROR_HINT}`}
         />
       </DetailShell>
     );

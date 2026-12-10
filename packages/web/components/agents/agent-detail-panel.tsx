@@ -15,6 +15,7 @@ import { useAgent } from "@/lib/hooks/use-agents";
 import { useIsOwner } from "@/lib/hooks/use-me";
 import { formatReviewPolicy } from "@/lib/format";
 import type { AgentDetail } from "@/lib/api/types";
+import { loadErrorTitle, notConfiguredDescription } from "@/lib/gate-copy";
 
 /**
  * Notion-style peek panel for an agent. Anchored to the right of the
@@ -50,7 +51,7 @@ function PanelBody({ agentId }: { agentId: string }) {
         <EmptyState
           icon={Bot}
           title="API not configured"
-          description="Set NEXT_PUBLIC_BV_API_URL to load this agent."
+          description={notConfiguredDescription("this agent")}
         />
       </div>
     );
@@ -71,7 +72,7 @@ function PanelBody({ agentId }: { agentId: string }) {
       <div className="p-4">
         <EmptyState
           icon={AlertTriangle}
-          title="Couldn't load agent"
+          title={loadErrorTitle("agent")}
           description={`Agent ${agentId} could not be fetched.`}
         />
       </div>

@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { formatRelativeTime, idSuffix, sessionHref, shortId } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { loadErrorTitle } from "@/lib/gate-copy";
 
 export function RoomDetailClient({ roomId }: { roomId: string }) {
   const queryClient = useQueryClient();
@@ -141,7 +142,7 @@ export function RoomDetailClient({ roomId }: { roomId: string }) {
       <div className="flex-1 flex items-center justify-center">
         <EmptyState
           icon={AlertTriangle}
-          title="Couldn't load room"
+          title={loadErrorTitle("room")}
           description={`Room ${roomId} could not be fetched.`}
         />
       </div>

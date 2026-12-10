@@ -23,6 +23,7 @@ import { richTextToMarkdown, type RichText } from "@/components/rich-text";
 import { cn } from "@/lib/utils";
 import type { TaskDetail, TaskDetailSessionRow } from "@/lib/api/types";
 import type { WorkProduct } from "@beevibe/core";
+import { loadErrorTitle, notConfiguredDescription } from "@/lib/gate-copy";
 
 /**
  * Notion-style peek panel for a task. Anchored to the right of the
@@ -62,7 +63,7 @@ function PanelBody({ taskId }: { taskId: string }) {
         <EmptyState
           icon={ListChecks}
           title="API not configured"
-          description="Set NEXT_PUBLIC_BV_API_URL to load this task."
+          description={notConfiguredDescription("this task")}
         />
       </div>
     );
@@ -83,7 +84,7 @@ function PanelBody({ taskId }: { taskId: string }) {
       <div className="p-4">
         <EmptyState
           icon={AlertTriangle}
-          title="Couldn't load task"
+          title={loadErrorTitle("task")}
           description={`Task ${taskId} could not be fetched.`}
         />
       </div>
