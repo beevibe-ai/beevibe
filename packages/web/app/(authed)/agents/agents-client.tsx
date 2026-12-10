@@ -12,6 +12,7 @@ import { AgentDetailPanel } from "@/components/agents/agent-detail-panel";
 import { AgentsListView } from "@/components/agents/agents-list-view";
 import { PageHeader } from "@/components/page-header";
 import { usePanZoom } from "@/lib/hooks/use-pan-zoom";
+import { LOAD_ERROR_HINT, NOT_CONFIGURED_TITLE, loadErrorTitle, notConfiguredDescription } from "@/lib/gate-copy";
 
 type ViewMode = "orbit" | "list";
 
@@ -101,11 +102,15 @@ export function AgentsClient() {
       {!isApiConfigured ? (
         <CenteredShell
           icon={Bot}
-          title="API not configured"
-          description="Set NEXT_PUBLIC_BV_API_URL and run the MCP server to load agents."
+          title={NOT_CONFIGURED_TITLE}
+          description={notConfiguredDescription("agents")}
         />
       ) : isError ? (
-        <CenteredShell icon={AlertTriangle} title="Couldn't load the network" />
+        <CenteredShell
+          icon={AlertTriangle}
+          title={loadErrorTitle("the network")}
+          description={LOAD_ERROR_HINT}
+        />
       ) : view === "list" ? (
         <AgentsListView
           agents={selfAgents}

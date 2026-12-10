@@ -10,6 +10,7 @@ import { TaskDetailPanel } from "@/components/tasks/task-detail-panel";
 import { useTasks } from "@/lib/hooks/use-tasks";
 import { isApiConfigured } from "@/lib/api/config";
 import { countArchivedTasks, groupTasks } from "@/lib/tasks-grouping";
+import { LOAD_ERROR_HINT, NOT_CONFIGURED_TITLE, loadErrorTitle, notConfiguredDescription } from "@/lib/gate-copy";
 
 interface EmptyMessage {
   icon: LucideIcon;
@@ -129,16 +130,15 @@ function pickEmptyMessage(state: {
   if (state.isError) {
     return {
       icon: AlertTriangle,
-      title: "Couldn't load tasks",
-      description:
-        "The API is configured but unreachable. Check that the MCP server is running.",
+      title: loadErrorTitle("tasks"),
+      description: `The API is configured but unreachable. ${LOAD_ERROR_HINT}`,
     };
   }
   if (!state.isApiConfigured) {
     return {
       icon: ListChecks,
-      title: "No tasks yet",
-      description: "Set NEXT_PUBLIC_BV_API_URL and run the MCP server to load tasks.",
+      title: NOT_CONFIGURED_TITLE,
+      description: notConfiguredDescription("tasks"),
     };
   }
   // Suppress the empty state while ANY fetch is in flight — including a

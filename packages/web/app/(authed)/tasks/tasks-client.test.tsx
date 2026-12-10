@@ -33,6 +33,11 @@ vi.mock("next/navigation", () => ({
 
 import { TasksClient } from "./tasks-client";
 import { api } from "@/lib/api/client";
+import {
+  NOT_CONFIGURED_TITLE,
+  loadErrorTitle,
+  notConfiguredDescription,
+} from "@/lib/gate-copy";
 
 const listMock = vi.mocked(api.tasks.list);
 
@@ -72,9 +77,9 @@ describe("TasksClient — empty-state branches", () => {
     apiState.isApiConfigured = false;
     renderClient();
 
-    expect(await screen.findByText("No tasks yet")).toBeInTheDocument();
+    expect(await screen.findByText(NOT_CONFIGURED_TITLE)).toBeInTheDocument();
     expect(
-      screen.getByText(/Set NEXT_PUBLIC_BV_API_URL and run the MCP server/i),
+      screen.getByText(notConfiguredDescription("tasks")),
     ).toBeInTheDocument();
     expect(listMock).not.toHaveBeenCalled();
   });
@@ -83,7 +88,7 @@ describe("TasksClient — empty-state branches", () => {
     listMock.mockRejectedValue(new Error("boom"));
     renderClient();
 
-    expect(await screen.findByText("Couldn't load tasks")).toBeInTheDocument();
+    expect(await screen.findByText(loadErrorTitle("tasks"))).toBeInTheDocument();
   });
 
   it("renders the no-results empty state when api returns []", async () => {

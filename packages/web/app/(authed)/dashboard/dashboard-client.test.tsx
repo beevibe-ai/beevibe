@@ -18,6 +18,7 @@ vi.mock("@/lib/api/client", () => ({
 
 import { DashboardClient } from "./dashboard-client";
 import { api } from "@/lib/api/client";
+import { NOT_CONFIGURED_TITLE, loadErrorTitle } from "@/lib/gate-copy";
 
 const summaryMock = vi.mocked(api.dashboard.summary);
 
@@ -79,14 +80,16 @@ describe("DashboardClient", () => {
   it("renders the not-configured empty state and never fetches", () => {
     apiState.isApiConfigured = false;
     renderHome();
-    expect(screen.getByText("Dashboard not connected")).toBeInTheDocument();
+    expect(screen.getByText(NOT_CONFIGURED_TITLE)).toBeInTheDocument();
     expect(summaryMock).not.toHaveBeenCalled();
   });
 
   it("renders the error empty state when fetch fails", async () => {
     summaryMock.mockRejectedValue(new Error("boom"));
     renderHome();
-    expect(await screen.findByText("Couldn't load dashboard")).toBeInTheDocument();
+    expect(
+      await screen.findByText(loadErrorTitle("dashboard")),
+    ).toBeInTheDocument();
   });
 
   it("renders the Metrics header + KPIs + breakdown + fleet when data is loaded", async () => {

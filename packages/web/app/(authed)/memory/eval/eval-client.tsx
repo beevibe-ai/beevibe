@@ -19,6 +19,7 @@ import type {
   ScopeTypeRow,
   WeeklyArchivalRow,
 } from "@/lib/api/types";
+import { LOAD_ERROR_HINT, NOT_CONFIGURED_TITLE, loadErrorTitle, notConfiguredDescription } from "@/lib/gate-copy";
 
 const FACT_TYPES = ["belief", "pattern", "gotcha", "preference", "decision"] as const;
 type FactType = (typeof FACT_TYPES)[number];
@@ -50,8 +51,8 @@ export function MemoryEvalClient() {
     return (
       <EmptyState
         icon={BarChart3}
-        title="Memory eval not connected"
-        description="Set NEXT_PUBLIC_BV_API_URL and run the MCP server to load Layer A activity telemetry."
+        title={NOT_CONFIGURED_TITLE}
+        description={notConfiguredDescription("Layer A activity telemetry")}
       />
     );
   }
@@ -59,8 +60,8 @@ export function MemoryEvalClient() {
     return (
       <EmptyState
         icon={AlertTriangle}
-        title="Couldn't load memory activity"
-        description="Check that the api server is reachable."
+        title={loadErrorTitle("memory activity")}
+        description={LOAD_ERROR_HINT}
       />
     );
   }

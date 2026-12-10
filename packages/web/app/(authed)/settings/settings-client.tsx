@@ -12,6 +12,7 @@ import { isApiConfigured } from "@/lib/api/config";
 import { queryKeys } from "@/lib/hooks/keys";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/skeleton";
+import { loadErrorTitle } from "@/lib/gate-copy";
 
 export function SettingsClient() {
   const qc = useQueryClient();
@@ -62,7 +63,7 @@ export function SettingsClient() {
             <Skeleton className="h-20 w-full rounded-lg" />
           ) : isError || !data ? (
             <EmptyState
-              title="Couldn't load preferences"
+              title={loadErrorTitle("preferences")}
               description="Try refreshing the page."
             />
           ) : (

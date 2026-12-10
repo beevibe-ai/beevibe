@@ -31,6 +31,7 @@ import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/hooks/keys";
 import { formatRelativeTime } from "@/lib/format";
 import type { MemoryFactDisplay, FactCounts } from "@/lib/types/memory-facts";
+import { LOAD_ERROR_HINT, NOT_CONFIGURED_TITLE, loadErrorTitle, notConfiguredDescription } from "@/lib/gate-copy";
 
 const EMPTY_COUNTS: FactCounts = { total: 0, ic: 0, team: 0, org: 0 };
 const EMPTY_FACTS: MemoryFactDisplay[] = [];
@@ -142,8 +143,8 @@ function Body({
         <td colSpan={6}>
           <EmptyState
             icon={Sparkles}
-            title="No facts learned yet"
-            description="Set NEXT_PUBLIC_BV_API_URL and run the MCP server to load memory."
+            title={NOT_CONFIGURED_TITLE}
+            description={notConfiguredDescription("memory")}
           />
         </td>
       </tr>
@@ -154,7 +155,11 @@ function Body({
     return (
       <tr>
         <td colSpan={6}>
-          <EmptyState icon={AlertTriangle} title="Couldn't load memory" />
+          <EmptyState
+            icon={AlertTriangle}
+            title={loadErrorTitle("memory")}
+            description={LOAD_ERROR_HINT}
+          />
         </td>
       </tr>
     );
