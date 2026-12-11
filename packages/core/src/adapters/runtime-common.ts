@@ -1,5 +1,5 @@
 import { tmpdir } from "node:os";
-import type { RuntimeContext, RuntimeHealth, RuntimeResult } from "../ports/runtime.js";
+import type { RuntimeContext, RuntimeHealth, RuntimeResult, RuntimeStep } from "../ports/runtime.js";
 import { type CliProcessResult, runCliProcess } from "./claude-code/spawn.js";
 
 /**
@@ -207,4 +207,91 @@ export function finalizeCliResult(
     exit_code: result.exitCode,
     ...(stderrTail ? { stderr: stderrTail } : {}),
   };
+}
+
+/**
+ * Options for {@link runStreamingCli}. `E` is the adapter's own event type —
+ * the only part of the pipeline that is provider-specific.
+ */
+export interface StreamingCliOptions<E> {
+  /** Log tag for the stdout-truncation warning, e.g. `"CodexRuntime"`. */
+  runtimeTag: string;
+  command: string;
+  args: string[];
+  cwd: string;
+  env?: Record<string, string | undefined>;
+  /** Fed to the subprocess's stdin. Only claude-code pipes the intent this way. */
+  stdin?: string;
+  /** Supplies `abort_signal`, `onSpawn` and `onStep`. */
+  context: RuntimeContext;
+  /** Parse one NDJSON line into an event, or `null` to skip the line. */
+  parseLine: (line: string) => E | null;
+  /** Map an event to the live-transcript steps it should emit. */
+  extractSteps: (event: E) => RuntimeStep[];
+  /** Build the parsed result once the process has settled. */
+  buildResult: (
+    events: E[],
+    exitCode: number | null,
+  ) => Omit<RuntimeResult, "process_pid" | "process_group_id">;
+  /**
+   * Ran after the result is built, on every path including abort. Codex uses
+   * it to delete its per-spawn `--output-last-message` file; `buildResult`
+   * runs first, so reading that file there is safe.
+   */
+  cleanup?: () => void;
+}
+
+/**
+ * The spawn-stream-parse pipeline every CLI runtime runs.
+ *
+ * All three adapters had this same block written out: collect events off a
+ * line-buffered stdout, forward each one's steps to `context.onStep`, spawn
+ * via `runCliProcess`, flush the trailing partial line, warn on truncation,
+ * short-circuit an abort to `cancelledResult`, then merge process metadata
+ * into the parsed result. Only the event type and the three provider
+ * callbacks differ, so those are parameters and the rest lives here.
+ *
+ * Note the ordering, which the adapters relied on and this preserves:
+ * `flush()` before parsing (a stream with no trailing newline still yields
+ * its last event), `warnIfTruncated` before the abort check (a cancelled
+ * session that also overflowed is still worth the log line), and the abort
+ * check before parsing (a cancelled run reports `cancelled`, not whatever
+ * half-stream it managed to emit).
+ */
+export async function runStreamingCli<E>(opts: StreamingCliOptions<E>): Promise<RuntimeResult> {
+  const { context } = opts;
+  const events: E[] = [];
+  const handleLine = (line: string): void => {
+    const event = opts.parseLine(line);
+    if (!event) return;
+    events.push(event);
+    if (!context.onStep) return;
+    for (const step of opts.extractSteps(event)) {
+      context.onStep(step);
+    }
+  };
+  const stdout = createStdoutLineReader(handleLine);
+
+  const result = await runCliProcess({
+    command: opts.command,
+    args: opts.args,
+    cwd: opts.cwd,
+    env: opts.env,
+    stdin: opts.stdin,
+    abortSignal: context.abort_signal,
+    onSpawn: ({ pid, process_group_id }) => {
+      context.onSpawn?.({ process_pid: pid, process_group_id });
+    },
+    onLog: stdout.onLog,
+  });
+  stdout.flush();
+
+  warnIfTruncated(opts.runtimeTag, result);
+
+  try {
+    if (result.aborted) return cancelledResult(result);
+    return finalizeCliResult(opts.buildResult(events, result.exitCode), result);
+  } finally {
+    opts.cleanup?.();
+  }
 }
