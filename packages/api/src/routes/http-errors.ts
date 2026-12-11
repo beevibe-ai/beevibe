@@ -150,3 +150,28 @@ export function makeErrorHandler(
     });
   };
 }
+
+/**
+ * The other 500 handler: log server-side, then answer with a bare
+ * per-endpoint failure code and no message.
+ *
+ * `capabilities`, `find-repo`, `learned-skills` and `repo-runs` each
+ * wrote this out per handler — nine copies of the same three lines. They
+ * predate {@link makeErrorHandler} and answer a different envelope:
+ * `{ error: "list_failed" }` rather than
+ * `{ error: "internal_error", message }`. Both shapes are already on the
+ * wire and clients may branch on either, so this factors out the
+ * repetition without harmonizing the two — picking a winner is a
+ * separate, breaking decision.
+ *
+ * `tag` is the log prefix as those handlers already wrote it
+ * (`repo-runs/get`), so the server logs do not change either.
+ *
+ * `learned-skills/publish` keeps its own inline copy: it is the one site
+ * that also reflects `err.message` back to the caller, and a boolean
+ * parameter for a single caller buys less than leaving it legible.
+ */
+export function codedError(res: Response, tag: string, code: string, err: unknown): void {
+  console.error(`[${tag}]`, err);
+  res.status(500).json({ error: code });
+}
