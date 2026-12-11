@@ -38,11 +38,7 @@ import {
   PostgresTaskRepository,
   createPool,
 } from "../packages/core/src/adapters/postgres/index.js";
-import {
-  sessionEventId as makeEventId,
-  sessionId as makeSessionId,
-  taskId as makeTaskId,
-} from "../packages/core/src/domain/ids.js";
+import { sessionEventId as makeEventId } from "../packages/core/src/domain/ids.js";
 
 // ── Targets resolved from provision-demo's stable agent NAMES ──────
 // provision-demo prints new randomly-generated ids on every run, but the
