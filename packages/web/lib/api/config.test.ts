@@ -100,4 +100,71 @@ describe("api config", () => {
     expect(isWellFormedUserKey("not_a_key")).toBe(false);
     expect(isWellFormedUserKey("bv_a_agentKey1234567890")).toBe(false);
   });
+
+  it("notifies subscribers when the key is set and when it is cleared", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BV_API_URL", "http://localhost:3002");
+    vi.resetModules();
+    const { setUserKey, clearUserKey, subscribeToUserKey } = await loadConfig();
+    const seen: Array<string | null> = [];
+    subscribeToUserKey(() => {
+      seen.push("fired");
+    });
+
+    setUserKey("bv_u_runtime1234567890");
+    clearUserKey();
+
+    // Sign-in and sign-out each have to reach the SSE layer, which
+    // rebuilds its EventSource with the new token on every notify.
+    expect(seen).toEqual(["fired", "fired"]);
+  });
+
+  it("stops notifying after a subscriber unsubscribes", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BV_API_URL", "http://localhost:3002");
+    vi.resetModules();
+    const { setUserKey, subscribeToUserKey } = await loadConfig();
+    const cb = vi.fn();
+    const unsubscribe = subscribeToUserKey(cb);
+
+    setUserKey("bv_u_first1234567890");
+    unsubscribe();
+    setUserKey("bv_u_second1234567890");
+
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it("isolates a throwing subscriber so the rest still run", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BV_API_URL", "http://localhost:3002");
+    vi.resetModules();
+    const { setUserKey, subscribeToUserKey } = await loadConfig();
+    const after = vi.fn();
+    subscribeToUserKey(() => {
+      throw new Error("subscriber blew up");
+    });
+    subscribeToUserKey(after);
+
+    expect(() => setUserKey("bv_u_runtime1234567890")).not.toThrow();
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not notify when a write is a no-op on the server side of SSR", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BV_API_URL", "http://localhost:3002");
+    vi.resetModules();
+    const { subscribeToUserKey, setUserKey, clearUserKey } = await loadConfig();
+    const cb = vi.fn();
+    subscribeToUserKey(cb);
+
+    // Simulate the SSR pre-render pass, where there is no `window` and
+    // every key write has to be a silent no-op.
+    const originalWindow = globalThis.window;
+    delete (globalThis as { window?: unknown }).window;
+    try {
+      setUserKey("bv_u_runtime1234567890");
+      clearUserKey();
+    } finally {
+      (globalThis as { window?: unknown }).window = originalWindow;
+    }
+
+    expect(cb).not.toHaveBeenCalled();
+  });
+
 });
