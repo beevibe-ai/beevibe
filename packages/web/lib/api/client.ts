@@ -8,12 +8,11 @@ import type {
   OpenView,
   RepoCard,
   RepoRun,
-  RepoRunStatus,
   ReviewPolicy,
   SuggestedAction,
   Task,
 } from "@beevibe/core";
-export type { RepoRun, RepoRunStatus, LearnedSkill };
+export type { RepoRun, LearnedSkill };
 /**
  * Chat wire types come from `@beevibe/core` so the api server that emits
  * them and this client that renders them read one declaration. Re-exported
@@ -727,5 +726,3 @@ export interface FindRepoCandidate {
     invocation: string;
   };
 }
-
-export type Api = typeof api;
