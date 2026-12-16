@@ -18,7 +18,13 @@
  */
 
 import type { Pool } from "@beevibe/core/adapters/postgres";
-import { toAgentDisplay, type AgentDisplayRow } from "./agent-display.js";
+import {
+  AGENT_DISPLAY_COLUMNS,
+  AGENT_DISPLAY_JOINS,
+  AGENT_DISPLAY_ORDER,
+  toAgentDisplay,
+  type AgentDisplayRow,
+} from "./agent-display.js";
 import type { AgentNetwork, AgentPeerOwner } from "./types.js";
 
 // Defensive cap on the peer fetch. The agent graph is one orbit per
@@ -29,24 +35,11 @@ import type { AgentNetwork, AgentPeerOwner } from "./types.js";
 const PEERS_LIMIT = 500;
 
 const SELF_SQL = /* sql */ `
-SELECT
-  a.id, a.name, a.owner_id, a.parent_agent_id, a.hierarchy_level,
-  a.review_policy, a.runtime_config, a.preferred_runtime_id,
-  a.created_at, a.updated_at,
-  COALESCE(sc.n, 0)::int  AS sessions_count,
-  COALESCE(fc.n, 0)::int  AS facts_learned,
-  tl.content              AS tag_line
-FROM agent a
-LEFT JOIN (SELECT agent_id, COUNT(*)::int AS n FROM session GROUP BY agent_id) sc
-  ON sc.agent_id = a.id
-LEFT JOIN (SELECT agent_id, COUNT(*)::int AS n FROM memory_fact GROUP BY agent_id) fc
-  ON fc.agent_id = a.id
-LEFT JOIN core_memory_block tl ON tl.agent_id = a.id AND tl.block_name = 'tag_line'
+SELECT${AGENT_DISPLAY_COLUMNS}
+FROM agent a${AGENT_DISPLAY_JOINS}
 WHERE a.owner_id = $1
   AND a.archived_at IS NULL
-ORDER BY
-  CASE a.hierarchy_level WHEN 'org' THEN 0 WHEN 'team' THEN 1 ELSE 2 END,
-  a.name ASC
+ORDER BY${AGENT_DISPLAY_ORDER}
 `;
 
 // Peer agents — every non-archived agent owned by someone other than
@@ -55,26 +48,13 @@ ORDER BY
 // each owner bucket so the orbit's centre is the team agent and ICs
 // trail.
 const PEERS_SQL = /* sql */ `
-SELECT
-  a.id, a.name, a.owner_id, a.parent_agent_id, a.hierarchy_level,
-  a.review_policy, a.runtime_config, a.preferred_runtime_id,
-  a.created_at, a.updated_at,
-  p.name AS owner_label,
-  COALESCE(sc.n, 0)::int  AS sessions_count,
-  COALESCE(fc.n, 0)::int  AS facts_learned,
-  tl.content              AS tag_line
+SELECT${AGENT_DISPLAY_COLUMNS},
+  p.name AS owner_label
 FROM agent a
-JOIN person p ON p.id = a.owner_id
-LEFT JOIN (SELECT agent_id, COUNT(*)::int AS n FROM session GROUP BY agent_id) sc
-  ON sc.agent_id = a.id
-LEFT JOIN (SELECT agent_id, COUNT(*)::int AS n FROM memory_fact GROUP BY agent_id) fc
-  ON fc.agent_id = a.id
-LEFT JOIN core_memory_block tl ON tl.agent_id = a.id AND tl.block_name = 'tag_line'
+JOIN person p ON p.id = a.owner_id${AGENT_DISPLAY_JOINS}
 WHERE a.owner_id <> $1
   AND a.archived_at IS NULL
-ORDER BY a.owner_id,
-  CASE a.hierarchy_level WHEN 'org' THEN 0 WHEN 'team' THEN 1 ELSE 2 END,
-  a.name ASC
+ORDER BY a.owner_id,${AGENT_DISPLAY_ORDER}
 LIMIT ${PEERS_LIMIT}
 `;
 

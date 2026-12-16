@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
+  type ChatConversationsResponse,
   type ChatHistoryMessage,
   type ChatHistoryResponse,
   type ChatTurnResponse,
@@ -18,6 +19,28 @@ import { queryKeys } from "./keys";
  * itself — re-exported under the name the chat components already use.
  */
 export type ChatMessage = ChatHistoryMessage;
+
+/**
+ * The conversation list behind the chat sidebar and the empty-state's
+ * "recent chats" strip.
+ *
+ * Both surfaces render the same `GET /chat/conversations` response and
+ * both had inlined the identical `useQuery` — same key, same fetcher,
+ * same 30s `staleTime`. `useChat` already owns this resource from the
+ * write side (its `onSuccess` invalidates
+ * `queryKeys.chat.conversations()`), so the read belongs here too:
+ * otherwise a change to the cache policy has to be made in three
+ * places, one of which is a different file from the invalidation it
+ * has to agree with.
+ */
+export function useChatConversations() {
+  return useQuery<ChatConversationsResponse>({
+    queryKey: queryKeys.chat.conversations(),
+    queryFn: ({ signal }) => api.chat.conversations({ signal }),
+    enabled: isApiConfigured,
+    staleTime: 30_000,
+  });
+}
 
 let nextLocalId = 0;
 const localId = (): string => `m_${++nextLocalId}`;
