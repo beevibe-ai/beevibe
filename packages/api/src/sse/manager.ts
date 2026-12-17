@@ -14,19 +14,13 @@
  * fails.
  */
 
-export interface BvEvent {
-  /** Dotted name like `task.updated`. See `web/lib/sse.ts:eventInvalidations`. */
-  event: string;
-  /** Row id of whatever changed. */
-  id: string;
-  /**
-   * Inline payload for push-style events (e.g. `session.step` carries
-   * kind/tool_name/content so the chat UI can render without a
-   * round-trip). Cache-invalidation events (e.g. `task.updated`) omit
-   * this and the client refetches by id.
-   */
-  data?: Record<string, unknown>;
-}
+/**
+ * Re-exported so the six modules in this package that already import
+ * `BvEvent` from here keep their import path. The declaration lives in
+ * `@beevibe/core/domain` because `web/lib/sse.ts` has to agree with it.
+ */
+import type { BvEvent } from "@beevibe/core/domain";
+export type { BvEvent };
 
 export type SseSubscriber = (event: BvEvent) => void;
 

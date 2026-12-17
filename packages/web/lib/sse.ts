@@ -4,17 +4,14 @@ import { useEffect } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { apiBaseUrl, getUserKey, isApiConfigured, subscribeToUserKey } from "./api/config";
 import { queryKeys } from "./hooks/keys";
+import type { BvEvent } from "@beevibe/core/domain";
 
 /**
- * Mirrors the api server's `BvEvent`. `data` is undefined for
- * cache-invalidation events (task.updated etc.) — those drive query
- * refetches. Push events (session.step) carry their payload inline.
+ * Re-exported so `chat-stream.ts` and `memory-toast-host.tsx` keep
+ * importing `BvEvent` from `@/lib/sse`. The declaration is shared with
+ * the api server that emits these frames — see `@beevibe/core/domain`.
  */
-export interface BvEvent {
-  event: string;
-  id: string;
-  data?: Record<string, unknown>;
-}
+export type { BvEvent };
 
 type InvalidationKey = readonly unknown[];
 
