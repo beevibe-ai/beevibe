@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
 import {
+  errorMessage,
   invalidBody,
   loadOwned,
+  makeDomainErrorHandler,
+  makeFailureHandler,
   requireNullableString,
   requireParam,
 } from "./http-errors.js";
@@ -217,5 +220,139 @@ describe("requireNullableString", () => {
     expect(res.body).toMatchObject({
       message: "expected { runtime_id: string | null }",
     });
+  });
+});
+
+describe("errorMessage", () => {
+  it("uses an Error's own message", () => {
+    expect(errorMessage(new Error("boom"))).toBe("boom");
+  });
+
+  it("stringifies anything that isn't an Error", () => {
+    expect(errorMessage("plain string")).toBe("plain string");
+    expect(errorMessage(42)).toBe("42");
+    expect(errorMessage(null)).toBe("null");
+  });
+
+  it("keeps a subclass's message", () => {
+    class Sub extends Error {}
+    expect(errorMessage(new Sub("sub"))).toBe("sub");
+  });
+});
+
+describe("makeDomainErrorHandler", () => {
+  class NotFound extends Error {}
+  class Conflict extends Error {}
+  class Narrower extends NotFound {}
+
+  const handle = makeDomainErrorHandler("test route", [
+    { type: NotFound, status: 404, error: "not_found" },
+    { type: Conflict, status: 409, error: "conflict" },
+  ]);
+
+  it("maps a listed error to its status + code, reflecting its message", () => {
+    const res = fakeRes();
+    handle(new NotFound("task 7 is gone"), res);
+    expect(res.statusCode).toBe(404);
+    expect(res.body).toEqual({ error: "not_found", message: "task 7 is gone" });
+  });
+
+  it("picks the matching row, not just the first", () => {
+    const res = fakeRes();
+    handle(new Conflict("already done"), res);
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toEqual({ error: "conflict", message: "already done" });
+  });
+
+  it("matches a subclass of a listed error", () => {
+    const res = fakeRes();
+    handle(new Narrower("still missing"), res);
+    expect(res.statusCode).toBe(404);
+  });
+
+  it("falls through to the tagged 500 for an unlisted error", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    handle(new Error("unexpected"), res);
+    expect(res.statusCode).toBe(500);
+    expect(res.body).toEqual({ error: "internal_error", message: "unexpected" });
+    expect(spy).toHaveBeenCalledWith("[test route]", expect.any(Error));
+    spy.mockRestore();
+  });
+
+  it("passes the per-call context through to the fallback's log tag", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    handle(new Error("x"), fakeRes(), "detail");
+    expect(spy).toHaveBeenCalledWith("[test route: detail]", expect.any(Error));
+    spy.mockRestore();
+  });
+
+  it("stringifies a non-Error throw on the fallback path", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    handle("just a string", res);
+    expect(res.body).toEqual({ error: "internal_error", message: "just a string" });
+    spy.mockRestore();
+  });
+
+  it("sends the 500 when no rows are configured at all", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    makeDomainErrorHandler("bare", [])(new NotFound("nope"), res);
+    expect(res.statusCode).toBe(500);
+    spy.mockRestore();
+  });
+});
+
+describe("makeFailureHandler", () => {
+  it("derives the error code from the operation name", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    makeFailureHandler("repo-runs")(res, "list", new Error("db down"));
+    expect(res.statusCode).toBe(500);
+    expect(res.body).toEqual({ error: "list_failed" });
+    expect(spy).toHaveBeenCalledWith("[repo-runs/list]", expect.any(Error));
+    spy.mockRestore();
+  });
+
+  it("does not leak the throw's message by default", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    makeFailureHandler("repo-runs")(res, "get", new Error("secret detail"));
+    expect(res.body).not.toHaveProperty("message");
+    spy.mockRestore();
+  });
+
+  it("honours an errorCode override", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    makeFailureHandler("capabilities")(res, "referenced-repos", new Error("x"), {
+      errorCode: "scan_failed",
+    });
+    expect(res.body).toEqual({ error: "scan_failed" });
+    // The log tag still names the operation, not the overridden code.
+    expect(spy).toHaveBeenCalledWith("[capabilities/referenced-repos]", expect.any(Error));
+    spy.mockRestore();
+  });
+
+  it("includes the message when asked", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    makeFailureHandler("learned-skills")(res, "publish", new Error("gh pr create failed"), {
+      includeMessage: true,
+    });
+    expect(res.body).toEqual({
+      error: "publish_failed",
+      message: "gh pr create failed",
+    });
+    spy.mockRestore();
+  });
+
+  it("stringifies a non-Error throw when including the message", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = fakeRes();
+    makeFailureHandler("learned-skills")(res, "publish", "exit 1", { includeMessage: true });
+    expect(res.body).toEqual({ error: "publish_failed", message: "exit 1" });
+    spy.mockRestore();
   });
 });

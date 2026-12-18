@@ -146,7 +146,99 @@ export function makeErrorHandler(
     console.error(context ? `[${tag}: ${context}]` : `[${tag}]`, err);
     res.status(500).json({
       error: "internal_error",
-      message: err instanceof Error ? err.message : String(err),
+      message: errorMessage(err),
+    });
+  };
+}
+
+/**
+ * `err.message` for an `Error`, `String(err)` for anything else.
+ *
+ * Every response body and log line in this package that surfaces a caught
+ * value spells this ternary out; it is here so the handlers below (and their
+ * callers) share one reading of "what did this throw say".
+ */
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * One `instanceof` → HTTP-status/error-code row for
+ * {@link makeDomainErrorHandler}.
+ */
+export interface DomainErrorMapping {
+  /** Matched with `instanceof`. `abstract new` so error subclasses fit too. */
+  type: abstract new (...args: never[]) => Error;
+  status: number;
+  /** The stable `error` code on the wire — clients branch on it. */
+  error: string;
+}
+
+/**
+ * The catch-block every service-backed router grew: a chain of
+ * `if (err instanceof SomeDomainError) { res.status(4xx).json({ error, message }) }`
+ * tests, then — identically in all three — the log-and-500 that
+ * {@link makeErrorHandler} already builds.
+ *
+ * `task` had two rows (404 + 409), `escalation` three (two 404s + a 409),
+ * `negotiation` one, and each repeated the 500 tail verbatim. Here the rows
+ * are data and the tail is shared, so a new domain error is one line and the
+ * fallback can't drift between routers.
+ *
+ * Rows are tested in order, which is the order the hand-written chains tested
+ * them in — keep a subclass ahead of its base class if one is ever added.
+ *
+ * The `message` on a matched row is the domain error's own `message`: these
+ * are written for the human reading the response (`task 7 is already done`),
+ * which is why they were being reflected back rather than swallowed.
+ */
+export function makeDomainErrorHandler(
+  tag: string,
+  mappings: readonly DomainErrorMapping[],
+): (err: unknown, res: Response, context?: string) => void {
+  const fallback = makeErrorHandler(tag);
+  return (err, res, context) => {
+    for (const mapping of mappings) {
+      if (err instanceof mapping.type) {
+        res.status(mapping.status).json({ error: mapping.error, message: err.message });
+        return;
+      }
+    }
+    fallback(err, res, context);
+  };
+}
+
+/**
+ * Log-and-500 for the routers that answer with a *per-operation* code
+ * (`list_failed`, `create_failed`, …) rather than the uniform
+ * `internal_error` {@link makeErrorHandler} returns.
+ *
+ * `capabilities`, `find-repo`, `learned-skills` and `repo-runs` have eleven
+ * catch blocks between them, every one of them
+ * `console.error("[<resource>/<op>]", err)` followed by
+ * `res.status(500).json({ error: "<op>_failed" })`. The code is derived from
+ * the operation name because in ten of the eleven it simply *is*
+ * `<op>_failed`; `errorCode` overrides it for the one that isn't
+ * (`capabilities/referenced-repos` answers `scan_failed`).
+ *
+ * `includeMessage` reflects the throw's own message back in the body.
+ * Only `learned-skills/publish` does that — the `gh pr create` failure it
+ * reports is actionable to the user — so it stays opt-in rather than
+ * becoming a new disclosure on the other ten.
+ */
+export function makeFailureHandler(
+  resource: string,
+): (
+  res: Response,
+  operation: string,
+  err: unknown,
+  opts?: { errorCode?: string; includeMessage?: boolean },
+) => void {
+  return (res, operation, err, opts = {}) => {
+    console.error(`[${resource}/${operation}]`, err);
+    res.status(500).json({
+      error: opts.errorCode ?? `${operation}_failed`,
+      ...(opts.includeMessage ? { message: errorMessage(err) } : {}),
     });
   };
 }
