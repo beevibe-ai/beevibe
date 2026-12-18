@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CliProcessResult } from "./claude-code/spawn.js";
-import type { RuntimeResult } from "../ports/runtime.js";
+import type { RuntimeResult, RuntimeStep } from "../ports/runtime.js";
 import {
   cancelledResult,
+  collectCliEvents,
   createStdoutLineReader,
   finalizeCliResult,
   warnIfTruncated,
@@ -145,5 +146,60 @@ describe("finalizeCliResult", () => {
   it("omits stderr on failure when the CLI wrote nothing", () => {
     const failed: RuntimeResult = { status: "failed", output: "" };
     expect(finalizeCliResult(failed, cliResult({ stderr: "", exitCode: 1 })).stderr).toBeUndefined();
+  });
+});
+
+describe("collectCliEvents", () => {
+  interface Evt {
+    type: string;
+    n?: number;
+  }
+  const parseLine = (line: string): Evt | null =>
+    line.startsWith("{") ? (JSON.parse(line) as Evt) : null;
+  const extractSteps = (e: Evt): RuntimeStep[] =>
+    e.type === "step"
+      ? [{ kind: "agent", description: `n=${e.n}`, timestamp: "t" }]
+      : [];
+
+  it("accumulates parsed events in arrival order and drops unparseable lines", () => {
+    const c = collectCliEvents<Evt>({}, parseLine, extractSteps);
+    c.onLog("stdout", '{"type":"a"}\nnot json\n{"type":"b"}\n');
+    expect(c.events).toEqual([{ type: "a" }, { type: "b" }]);
+  });
+
+  it("forwards extracted steps to context.onStep", () => {
+    const steps: RuntimeStep[] = [];
+    const c = collectCliEvents<Evt>({ onStep: (s) => steps.push(s) }, parseLine, extractSteps);
+    c.onLog("stdout", '{"type":"step","n":1}\n{"type":"other"}\n{"type":"step","n":2}\n');
+    expect(steps.map((s) => s.description)).toEqual(["n=1", "n=2"]);
+  });
+
+  it("skips step extraction entirely when no onStep sink is attached", () => {
+    const extract = vi.fn(extractSteps);
+    const c = collectCliEvents<Evt>({}, parseLine, extract);
+    c.onLog("stdout", '{"type":"step","n":1}\n');
+    expect(extract).not.toHaveBeenCalled();
+    expect(c.events).toHaveLength(1);
+  });
+
+  it("ignores stderr chunks", () => {
+    const c = collectCliEvents<Evt>({}, parseLine, extractSteps);
+    c.onLog("stderr", '{"type":"a"}\n');
+    expect(c.events).toEqual([]);
+  });
+
+  it("flush() parses a trailing line with no newline", () => {
+    const c = collectCliEvents<Evt>({}, parseLine, extractSteps);
+    c.onLog("stdout", '{"type":"a"}\n{"type":"b"}');
+    expect(c.events).toEqual([{ type: "a" }]);
+    c.flush();
+    expect(c.events).toEqual([{ type: "a" }, { type: "b" }]);
+  });
+
+  it("reassembles an event split across chunks", () => {
+    const c = collectCliEvents<Evt>({}, parseLine, extractSteps);
+    c.onLog("stdout", '{"ty');
+    c.onLog("stdout", 'pe":"a"}\n');
+    expect(c.events).toEqual([{ type: "a" }]);
   });
 });
