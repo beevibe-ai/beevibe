@@ -1,5 +1,10 @@
 import { tmpdir } from "node:os";
-import type { RuntimeContext, RuntimeHealth, RuntimeResult } from "../ports/runtime.js";
+import type {
+  RuntimeContext,
+  RuntimeHealth,
+  RuntimeResult,
+  RuntimeStep,
+} from "../ports/runtime.js";
 import { type CliProcessResult, runCliProcess } from "./claude-code/spawn.js";
 
 /**
@@ -156,6 +161,51 @@ export function createStdoutLineReader(handleLine: (line: string) => void): {
       }
     },
   };
+}
+
+/**
+ * An NDJSON event stream being accumulated off a CLI's stdout, plus the
+ * `onLog` / `flush` pair {@link createStdoutLineReader} produces for it.
+ */
+export interface CliEventCollector<E> {
+  /** Events parsed so far, in arrival order. Pass to the adapter's `parse*Events`. */
+  readonly events: E[];
+  /** Hand to `runCliProcess({ onLog })`. */
+  onLog: (stream: "stdout" | "stderr", chunk: string) => void;
+  /** Call once the process settles, to emit a trailing newline-less line. */
+  flush: () => void;
+}
+
+/**
+ * Accumulate a CLI's NDJSON event stream while forwarding live
+ * `RuntimeStep`s to `context.onStep`.
+ *
+ * All three CLI runtimes ran the identical loop: parse a line, drop it if
+ * unparseable, push it onto an array for the end-of-run `parse*Events` call,
+ * and — only when the caller asked for live steps — fan the event out through
+ * the adapter's `extract*StepEvents`. Only the three function references
+ * differed, so the loop is parameterized on them.
+ *
+ * `context` is taken whole rather than just its `onStep` so the "is anyone
+ * listening?" check stays per-line, exactly as the hand-written copies had it:
+ * `extractSteps` is skipped entirely when no sink is attached.
+ */
+export function collectCliEvents<E>(
+  context: Pick<RuntimeContext, "onStep">,
+  parseLine: (line: string) => E | null,
+  extractSteps: (event: E) => RuntimeStep[],
+): CliEventCollector<E> {
+  const events: E[] = [];
+  const reader = createStdoutLineReader((line) => {
+    const event = parseLine(line);
+    if (!event) return;
+    events.push(event);
+    if (!context.onStep) return;
+    for (const step of extractSteps(event)) {
+      context.onStep(step);
+    }
+  });
+  return { events, onLog: reader.onLog, flush: reader.flush };
 }
 
 /**
