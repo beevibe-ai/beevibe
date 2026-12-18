@@ -37,6 +37,7 @@ import type {
   MeshWindow,
 } from "./types.js";
 import { MESH_WINDOWS } from "./types.js";
+import { AGENT_HIERARCHY_ORDER_SQL } from "./agent-display.js";
 
 const ASKS_LIMIT = 50;
 export const DEFAULT_MESH_WINDOW: MeshWindow = "24h";
@@ -163,7 +164,7 @@ FROM endpoints ep
 JOIN agent a ON a.id = ep.agent_id
 GROUP BY a.id, a.name, a.hierarchy_level
 ORDER BY
-  CASE a.hierarchy_level WHEN 'org' THEN 0 WHEN 'team' THEN 1 ELSE 2 END,
+  ${AGENT_HIERARCHY_ORDER_SQL},
   a.name ASC
 `;
 

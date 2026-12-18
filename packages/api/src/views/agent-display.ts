@@ -41,6 +41,60 @@ export interface AgentDisplayRow {
   tag_line: string | null;
 }
 
+/**
+ * The `agent` columns {@link AgentDisplayRow} is built from, aliased to
+ * table `a`. Four queries select this same list — the agent list, the agent
+ * detail header, and the network graph's self + peer legs — so it lives here
+ * next to the row type and the mapper it feeds.
+ *
+ * Callers append the columns only they select (`a.archived_at`,
+ * `p.name AS owner_label`).
+ */
+export const AGENT_DISPLAY_COLUMNS = /* sql */ `
+  a.id, a.name, a.owner_id, a.parent_agent_id, a.hierarchy_level,
+  a.review_policy, a.runtime_config, a.preferred_runtime_id,
+  a.created_at, a.updated_at`;
+
+/**
+ * The three derived columns of {@link AgentDisplayRow}, as produced by
+ * {@link AGENT_DISPLAY_JOINS}. Select these only alongside those joins —
+ * they read the `sc` / `fc` / `tl` aliases it introduces.
+ */
+export const AGENT_DISPLAY_DERIVED_COLUMNS = /* sql */ `
+  COALESCE(sc.n, 0)::int  AS sessions_count,
+  COALESCE(fc.n, 0)::int  AS facts_learned,
+  tl.content              AS tag_line`;
+
+/**
+ * Per-agent session count, fact count and tag_line, as grouped subqueries.
+ * Requires `agent a` in the FROM clause.
+ *
+ * Aggregating once and joining beats three correlated subqueries when the
+ * query returns many agents, which is why the list and both network legs
+ * use it. `agents.ts:getAgent` deliberately does *not*: it fetches a single
+ * row by id, where correlated subqueries touch only that agent's sessions
+ * and facts instead of grouping every row in both tables.
+ */
+export const AGENT_DISPLAY_JOINS = /* sql */ `
+LEFT JOIN (
+  SELECT agent_id, COUNT(*)::int AS n
+  FROM session
+  GROUP BY agent_id
+) sc ON sc.agent_id = a.id
+LEFT JOIN (
+  SELECT agent_id, COUNT(*)::int AS n
+  FROM memory_fact
+  GROUP BY agent_id
+) fc ON fc.agent_id = a.id
+LEFT JOIN core_memory_block tl ON tl.agent_id = a.id AND tl.block_name = 'tag_line'`;
+
+/**
+ * Hierarchy weight for `ORDER BY` — org first, then team, then ic — so a
+ * team reads top-down wherever it is listed. Spelled out in four queries
+ * across three view modules before this.
+ */
+export const AGENT_HIERARCHY_ORDER_SQL = /* sql */ `CASE a.hierarchy_level WHEN 'org' THEN 0 WHEN 'team' THEN 1 ELSE 2 END`;
+
 export function toAgentDisplay(row: AgentDisplayRow): AgentDisplay {
   // PR #96 split runtime (the CLI tool) from model (the LLM alias
   // passed to it), so the UI shows "claude" under the Runtime label
