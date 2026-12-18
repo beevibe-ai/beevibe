@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { formatRelativeTime, idSuffix, sessionHref, shortId } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { BTN_DISABLED, BTN_GHOST, BTN_PRIMARY, INPUT_SURFACE } from "@/lib/control-classes";
 
 export function RoomDetailClient({ roomId }: { roomId: string }) {
   const queryClient = useQueryClient();
@@ -238,7 +239,7 @@ function RoomHeader({
       <button
         type="button"
         onClick={() => setInviting(true)}
-        className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded text-xs font-medium border border-border hover:bg-secondary transition-colors cursor-pointer shrink-0"
+        className={cn(BTN_GHOST, "inline-flex items-center gap-1.5 h-7 px-2.5 rounded text-xs font-medium shrink-0")}
       >
         <UserPlus className="h-3 w-3" />
         Invite
@@ -323,7 +324,7 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
           onChange={(e) => setEmail(e.target.value)}
           autoFocus
           placeholder="alice@example.com"
-          className="w-full rounded border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          className={cn(INPUT_SURFACE, "w-full px-3 py-2 text-sm")}
           disabled={invite.isPending}
         />
         {error ? (
@@ -348,7 +349,7 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
               <button
                 type="button"
                 onClick={() => void copy(shareLink ?? "")}
-                className="h-7 px-2.5 rounded text-[11px] font-medium border border-border hover:bg-secondary transition-colors cursor-pointer shrink-0"
+                className={cn(BTN_GHOST, "h-7 px-2.5 rounded text-[11px] font-medium shrink-0")}
               >
                 {copied ? "Copied" : "Copy"}
               </button>
@@ -359,7 +360,7 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
           <button
             type="button"
             onClick={onClose}
-            className="h-8 px-3 rounded text-xs font-medium border border-border hover:bg-secondary transition-colors cursor-pointer"
+            className={cn(BTN_GHOST, "h-8 px-3 rounded text-xs font-medium")}
           >
             {shareLink ? "Done" : "Cancel"}
           </button>
@@ -367,7 +368,7 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
             <button
               type="submit"
               disabled={invite.isPending || email.trim().length === 0}
-              className="h-8 px-3 rounded text-xs font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={cn(BTN_PRIMARY, "h-8 px-3 rounded text-xs font-medium", BTN_DISABLED)}
             >
               {invite.isPending ? "Inviting…" : "Invite"}
             </button>
@@ -454,7 +455,7 @@ function MessageBubble({
               type="button"
               onClick={() => onSuggest(a.prompt ?? a.label)}
               title={a.prompt && a.prompt !== a.label ? a.prompt : undefined}
-              className="text-left rounded-md border border-border bg-card hover:bg-secondary hover:border-foreground/30 px-2.5 py-1.5 text-xs text-foreground transition-colors cursor-pointer flex items-center gap-1.5"
+              className={cn(BTN_GHOST, "text-left rounded-md bg-card hover:border-foreground/30 px-2.5 py-1.5 text-xs text-foreground flex items-center gap-1.5")}
             >
               <Sparkles className="h-3 w-3 shrink-0 text-muted-foreground" />
               <span>{a.label}</span>
@@ -739,7 +740,7 @@ function Composer({
             placeholder="Type a message — use @ to mention an agent (Enter to send, Shift+Enter for newline)"
             rows={2}
             disabled={isPending}
-            className="flex-1 rounded border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring resize-none disabled:opacity-60"
+            className={cn(INPUT_SURFACE, "flex-1 px-3 py-2 text-sm resize-none disabled:opacity-60")}
           />
           <button
             type="button"

@@ -16,6 +16,7 @@ import {
 } from "@/components/agents/pickers/picker-card";
 import { cn } from "@/lib/utils";
 import type { AgentDisplay } from "@/lib/api/types";
+import { BTN_PRIMARY } from "@/lib/control-classes";
 
 // Common Claude model aliases the CLI accepts. The empty-string sentinel
 // represents "CLI default" — clears `runtime_config.model` server-side.
@@ -178,7 +179,7 @@ export function ModelPicker({ agent }: { agent: AgentDisplay }) {
           <button
             type="submit"
             disabled={mutation.isPending || !customValue.trim()}
-            className="h-7 px-3 rounded text-xs font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+            className={cn(BTN_PRIMARY, "h-7 px-3 rounded text-xs font-medium disabled:opacity-50")}
           >
             Set
           </button>

@@ -11,6 +11,8 @@ import { queryKeys } from "@/lib/hooks/keys";
 import { Skeleton } from "@/components/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { formatRelativeTime, shortId } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { BTN_DISABLED, BTN_PRIMARY, INPUT_SURFACE } from "@/lib/control-classes";
 
 export function RoomsListClient() {
   const queryClient = useQueryClient();
@@ -79,14 +81,14 @@ export function RoomsListClient() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Plan the M9 launch"
-              className="w-full rounded border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              className={cn(INPUT_SURFACE, "w-full px-3 py-2 text-sm")}
               disabled={create.isPending}
             />
           </div>
           <button
             type="submit"
             disabled={create.isPending || name.trim().length === 0}
-            className="h-9 inline-flex items-center gap-1.5 rounded bg-primary text-primary-foreground hover:opacity-90 transition-opacity px-3 text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className={cn(BTN_PRIMARY, "h-9 inline-flex items-center gap-1.5 rounded px-3 text-sm font-medium", BTN_DISABLED)}
           >
             {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
             Create

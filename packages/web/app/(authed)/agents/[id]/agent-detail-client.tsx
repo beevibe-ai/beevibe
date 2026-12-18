@@ -26,6 +26,7 @@ import { FooterField } from "@/components/detail/footer-field";
 import { Metric } from "@/components/detail/metric";
 import { cn } from "@/lib/utils";
 import type { AgentDetail } from "@/lib/api/types";
+import { BTN_GHOST } from "@/lib/control-classes";
 
 const AgentsBackLink = () => (
   <Link
@@ -131,7 +132,7 @@ function AgentDetailLoaded({ agent }: { agent: AgentDetail }) {
                     type="button"
                     onClick={() => setConfirming(false)}
                     disabled={archiveMutation.isPending}
-                    className="h-8 px-3 rounded text-xs font-medium border border-border hover:bg-secondary transition-colors cursor-pointer disabled:opacity-50"
+                    className={cn(BTN_GHOST, "h-8 px-3 rounded text-xs font-medium disabled:opacity-50")}
                   >
                     Cancel
                   </button>
@@ -148,7 +149,7 @@ function AgentDetailLoaded({ agent }: { agent: AgentDetail }) {
                 <button
                   type="button"
                   onClick={() => setConfirming(true)}
-                  className="h-8 px-3 rounded text-xs font-medium border border-border hover:bg-secondary transition-colors cursor-pointer inline-flex items-center gap-1"
+                  className={cn(BTN_GHOST, "h-8 px-3 rounded text-xs font-medium inline-flex items-center gap-1")}
                 >
                   <Archive className="h-3 w-3" />
                   Archive

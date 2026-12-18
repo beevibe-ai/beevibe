@@ -20,6 +20,8 @@ import type {
   EscalationRecoveredPosition,
   EscalationReviewDetail,
 } from "@/lib/types/escalations";
+import { cn } from "@/lib/utils";
+import { BTN_DISABLED, BTN_PRIMARY, INPUT_SURFACE } from "@/lib/control-classes";
 
 type Side = "initiator" | "counterparty";
 
@@ -276,8 +278,7 @@ function ResolveForm({ esc }: { esc: EscalationReviewDetail }) {
     resolve.mutate(input);
   };
 
-  const inputClass =
-    "w-full rounded border border-border bg-background px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring";
+  const inputClass = cn(INPUT_SURFACE, "w-full px-2 py-1.5 text-sm");
   const labelClass =
     "block text-[11px] uppercase tracking-wider text-muted-foreground font-medium mb-1";
 
@@ -376,7 +377,7 @@ function ResolveForm({ esc }: { esc: EscalationReviewDetail }) {
           type="button"
           disabled={!canSubmit}
           onClick={submit}
-          className="h-9 px-4 rounded text-sm font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className={cn(BTN_PRIMARY, "h-9 px-4 rounded text-sm font-medium", BTN_DISABLED)}
         >
           {resolve.isPending ? "Resolving…" : "Resolve & dispatch"}
         </button>

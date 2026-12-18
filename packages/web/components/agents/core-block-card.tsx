@@ -9,6 +9,7 @@ import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/hooks/keys";
 import { cn } from "@/lib/utils";
 import type { CoreBlockDisplay } from "@/lib/types/core-memory-blocks";
+import { BTN_GHOST, BTN_PRIMARY } from "@/lib/control-classes";
 
 /**
  * Render a single core memory block.
@@ -115,7 +116,7 @@ function BlockEditor({
           type="button"
           onClick={onDone}
           disabled={mutation.isPending}
-          className="h-7 px-3 rounded text-xs font-medium border border-border hover:bg-secondary transition-colors cursor-pointer disabled:opacity-50"
+          className={cn(BTN_GHOST, "h-7 px-3 rounded text-xs font-medium disabled:opacity-50")}
         >
           Cancel
         </button>
@@ -123,7 +124,7 @@ function BlockEditor({
           type="button"
           onClick={() => mutation.mutate(value)}
           disabled={mutation.isPending || tooLong || unchanged}
-          className="h-7 px-3 rounded text-xs font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+          className={cn(BTN_PRIMARY, "h-7 px-3 rounded text-xs font-medium disabled:opacity-50")}
         >
           {mutation.isPending ? "Saving…" : "Save"}
         </button>
