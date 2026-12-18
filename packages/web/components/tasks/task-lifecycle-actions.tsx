@@ -5,6 +5,8 @@ import {
 } from "@/lib/task-status";
 import { MutationError } from "@/components/mutation-error";
 import type { TaskStatus } from "@beevibe/core";
+import { cn } from "@/lib/utils";
+import { BTN_DISABLED, BTN_GHOST } from "@/lib/control-classes";
 
 /**
  * Self-contained Cancel + Retry block. Shared between the detail page
@@ -45,7 +47,7 @@ export function TaskLifecycleActions({
             type="button"
             disabled={extraDisabled || cancel.isPending}
             onClick={() => cancel.mutate({})}
-            className="h-7 px-2.5 rounded text-xs font-medium border border-border text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className={cn(BTN_GHOST, "h-7 px-2.5 rounded text-xs font-medium text-muted-foreground hover:text-foreground", BTN_DISABLED)}
             title="Cancel this task — stops any running session"
           >
             {cancel.isPending ? "Cancelling…" : "Cancel"}
@@ -56,7 +58,7 @@ export function TaskLifecycleActions({
             type="button"
             disabled={extraDisabled || retry.isPending}
             onClick={() => retry.mutate()}
-            className="h-7 px-2.5 rounded text-xs font-medium border border-border text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className={cn(BTN_GHOST, "h-7 px-2.5 rounded text-xs font-medium text-muted-foreground hover:text-foreground", BTN_DISABLED)}
             title="Retry — re-dispatches the task; the agent resumes the prior CLI conversation"
           >
             {retry.isPending ? "Retrying…" : "Retry"}

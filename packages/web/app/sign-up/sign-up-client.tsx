@@ -8,6 +8,8 @@ import { PASSWORD_MIN_LENGTH } from "@beevibe/core/auth/constants";
 import { api } from "@/lib/api/client";
 import { asApiError } from "@/lib/api/http";
 import { getUserKey, isApiConfigured, setUserKey } from "@/lib/api/config";
+import { cn } from "@/lib/utils";
+import { BTN_DISABLED, BTN_PRIMARY, INPUT_SURFACE } from "@/lib/control-classes";
 
 /**
  * Self-serve signup. Visitor enters name + email; the api mints them a
@@ -115,7 +117,7 @@ export function SignUpClient() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Alice"
-          className="w-full rounded border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          className={cn(INPUT_SURFACE, "w-full px-3 py-2 text-sm")}
           disabled={submitting}
         />
 
@@ -130,7 +132,7 @@ export function SignUpClient() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="alice@example.com"
-          className="w-full rounded border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          className={cn(INPUT_SURFACE, "w-full px-3 py-2 text-sm")}
           disabled={submitting}
         />
 
@@ -145,7 +147,7 @@ export function SignUpClient() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder={`at least ${PASSWORD_MIN_LENGTH} characters`}
-          className="w-full rounded border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          className={cn(INPUT_SURFACE, "w-full px-3 py-2 text-sm")}
           disabled={submitting}
         />
 
@@ -164,7 +166,7 @@ export function SignUpClient() {
             email.trim().length === 0 ||
             password.length < PASSWORD_MIN_LENGTH
           }
-          className="mt-5 w-full inline-flex items-center justify-center gap-1.5 h-9 rounded text-sm font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className={cn(BTN_PRIMARY, "mt-5 w-full inline-flex items-center justify-center gap-1.5 h-9 rounded text-sm font-medium", BTN_DISABLED)}
         >
           {submitting ? (
             <>

@@ -34,6 +34,8 @@ import { slugify } from "@/lib/capabilities";
 import type { TaskDetail, TaskDetailSessionRow } from "@/lib/api/types";
 import type { ReferencedRepo } from "@/lib/api/client";
 import type { WorkProduct } from "@beevibe/core";
+import { cn } from "@/lib/utils";
+import { BTN_DISABLED, BTN_GHOST, BTN_PRIMARY, INPUT_SURFACE } from "@/lib/control-classes";
 
 const TasksBackLink = () => (
   <Link
@@ -136,7 +138,7 @@ function TaskDetailLoaded({ task }: { task: TaskDetail }) {
                 type="button"
                 disabled={reviewPending}
                 onClick={() => reject.mutate({})}
-                className="h-9 px-3 rounded text-sm font-medium border border-border hover:bg-secondary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className={cn(BTN_GHOST, "h-9 px-3 rounded text-sm font-medium", BTN_DISABLED)}
               >
                 {reject.isPending ? "Rejecting…" : "Reject"}
               </button>
@@ -144,7 +146,7 @@ function TaskDetailLoaded({ task }: { task: TaskDetail }) {
                 type="button"
                 disabled={reviewPending}
                 onClick={() => setReviseOpen((v) => !v)}
-                className="h-9 px-3 rounded text-sm font-medium border border-border hover:bg-secondary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className={cn(BTN_GHOST, "h-9 px-3 rounded text-sm font-medium", BTN_DISABLED)}
               >
                 Request revision
               </button>
@@ -152,7 +154,7 @@ function TaskDetailLoaded({ task }: { task: TaskDetail }) {
                 type="button"
                 disabled={reviewPending}
                 onClick={() => approve.mutate({})}
-                className="h-9 px-3 rounded text-sm font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className={cn(BTN_PRIMARY, "h-9 px-3 rounded text-sm font-medium", BTN_DISABLED)}
               >
                 {approve.isPending ? "Approving…" : "Approve"}
               </button>
@@ -167,7 +169,7 @@ function TaskDetailLoaded({ task }: { task: TaskDetail }) {
                   onChange={(e) => setReviseFeedback(e.target.value)}
                   placeholder="What needs to change?"
                   rows={3}
-                  className="w-full rounded border border-border bg-background px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                  className={cn(INPUT_SURFACE, "w-full px-2 py-1.5 text-sm")}
                 />
                 <div className="flex justify-end gap-2">
                   <button
@@ -176,7 +178,7 @@ function TaskDetailLoaded({ task }: { task: TaskDetail }) {
                       setReviseOpen(false);
                       setReviseFeedback("");
                     }}
-                    className="h-8 px-3 rounded text-xs font-medium border border-border hover:bg-secondary transition-colors cursor-pointer"
+                    className={cn(BTN_GHOST, "h-8 px-3 rounded text-xs font-medium")}
                   >
                     Cancel
                   </button>
@@ -184,7 +186,7 @@ function TaskDetailLoaded({ task }: { task: TaskDetail }) {
                     type="button"
                     disabled={reviewPending || reviseFeedback.trim().length === 0}
                     onClick={submitRevise}
-                    className="h-8 px-3 rounded text-xs font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={cn(BTN_PRIMARY, "h-8 px-3 rounded text-xs font-medium", BTN_DISABLED)}
                   >
                     {revise.isPending ? "Submitting…" : "Submit revision"}
                   </button>

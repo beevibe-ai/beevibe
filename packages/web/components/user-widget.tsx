@@ -19,6 +19,7 @@ import { ModalOverlay } from "@/components/modal-overlay";
 import { clearUserKey } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/avatar";
+import { BTN_GHOST, INPUT_SURFACE } from "@/lib/control-classes";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -170,7 +171,7 @@ function InviteTeammateDialog({ onClose }: { onClose: () => void }) {
           onChange={(e) => setEmail(e.target.value)}
           autoFocus
           placeholder="alice@example.com"
-          className="w-full rounded border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          className={cn(INPUT_SURFACE, "w-full px-3 py-2 text-sm")}
         />
         {shareLink ? (
           <div className="mt-3 rounded border border-border bg-muted/40 p-3">
@@ -187,7 +188,7 @@ function InviteTeammateDialog({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={() => void copy(shareLink)}
-                className="h-7 px-2.5 rounded text-[11px] font-medium border border-border hover:bg-secondary transition-colors cursor-pointer shrink-0"
+                className={cn(BTN_GHOST, "h-7 px-2.5 rounded text-[11px] font-medium shrink-0")}
               >
                 {copied ? "Copied" : "Copy"}
               </button>
@@ -198,7 +199,7 @@ function InviteTeammateDialog({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="h-8 px-3 rounded text-xs font-medium border border-border hover:bg-secondary transition-colors cursor-pointer"
+            className={cn(BTN_GHOST, "h-8 px-3 rounded text-xs font-medium")}
           >
             Done
           </button>

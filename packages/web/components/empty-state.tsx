@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BTN_PRIMARY } from "@/lib/control-classes";
 
 interface Props {
   icon?: LucideIcon;
@@ -32,7 +33,7 @@ export function EmptyState({ icon: Icon, title, description, cta, className }: P
       {cta ? (
         <Link
           href={cta.href}
-          className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-primary text-primary-foreground hover:opacity-90 transition-opacity px-3 py-1.5 text-xs font-medium cursor-pointer"
+          className={cn(BTN_PRIMARY, "mt-4 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium")}
         >
           {cta.label}
           <ArrowRight className="h-3 w-3" />

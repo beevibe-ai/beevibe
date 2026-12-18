@@ -14,6 +14,8 @@
 
 import { useEffect } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { BTN_GHOST } from "@/lib/control-classes";
 
 export default function RoomError({
   error,
@@ -44,7 +46,7 @@ export default function RoomError({
         <button
           type="button"
           onClick={reset}
-          className="inline-flex items-center gap-1.5 h-8 px-3 rounded text-xs font-medium border border-border hover:bg-secondary transition-colors cursor-pointer"
+          className={cn(BTN_GHOST, "inline-flex items-center gap-1.5 h-8 px-3 rounded text-xs font-medium")}
         >
           <RotateCcw className="h-3 w-3" />
           Try again

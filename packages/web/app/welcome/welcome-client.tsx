@@ -22,6 +22,7 @@ import { DaemonInstallInstructions } from "@/components/daemon-install";
 import { queryKeys } from "@/lib/hooks/keys";
 import { useMe } from "@/lib/hooks/use-me";
 import { cn } from "@/lib/utils";
+import { BTN_DISABLED, BTN_PRIMARY } from "@/lib/control-classes";
 
 type Step = "intro" | "install" | "pick" | "ready";
 const STEPS: Step[] = ["intro", "install", "pick", "ready"];
@@ -167,7 +168,7 @@ function IntroStep({ onNext }: { onNext: () => void }) {
         <button
           type="button"
           onClick={onNext}
-          className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer text-sm font-medium"
+          className={cn(BTN_PRIMARY, "inline-flex items-center gap-2 h-10 px-5 rounded-md text-sm font-medium")}
         >
           Set up my daemon
           <ArrowRight className="h-4 w-4" />
@@ -219,7 +220,7 @@ function InstallStep({ onDaemonReady }: { onDaemonReady: () => void }) {
             <button
               type="button"
               onClick={onDaemonReady}
-              className="ml-auto inline-flex items-center gap-1 h-7 px-3 rounded text-xs font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer"
+              className={cn(BTN_PRIMARY, "ml-auto inline-flex items-center gap-1 h-7 px-3 rounded text-xs font-medium")}
             >
               Continue
               <ArrowRight className="h-3 w-3" />
@@ -335,7 +336,7 @@ function PickRuntimeStep({
           type="button"
           disabled={!selected || mutation.isPending || !teamAgentId}
           onClick={() => selected && mutation.mutate(selected)}
-          className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-primary text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm font-medium"
+          className={cn(BTN_PRIMARY, "inline-flex items-center gap-2 h-10 px-5 rounded-md text-sm font-medium", BTN_DISABLED)}
         >
           {mutation.isPending ? (
             <>
@@ -438,7 +439,7 @@ function ReadyStep({
       <button
         type="button"
         onClick={onContinue}
-        className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-primary text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer text-sm font-medium"
+        className={cn(BTN_PRIMARY, "inline-flex items-center gap-2 h-10 px-5 rounded-md text-sm font-medium")}
       >
         Meet my team agent
         <ArrowRight className="h-4 w-4" />
