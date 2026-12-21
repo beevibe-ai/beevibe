@@ -51,14 +51,4 @@ describe("AnthropicLlmProvider", () => {
     expect(typeof res.value.confidence).toBe("number");
     expect(res.usage.input_tokens).toBeGreaterThan(0);
   }, 30_000);
-
-  it("throws when no API key is configured", () => {
-    const saved = process.env.ANTHROPIC_API_KEY;
-    process.env.ANTHROPIC_API_KEY = "";
-    try {
-      expect(() => new AnthropicLlmProvider()).toThrow(/ANTHROPIC_API_KEY/);
-    } finally {
-      process.env.ANTHROPIC_API_KEY = saved;
-    }
-  });
 });

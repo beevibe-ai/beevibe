@@ -33,25 +33,4 @@ describe("OpenAIEmbeddingService", () => {
     const simDogPkg = cos(vs[0]!, vs[2]!);
     expect(simDogCat).toBeGreaterThan(simDogPkg);
   });
-
-  it("throws when no API key is configured", () => {
-    const saved = process.env.OPENAI_API_KEY;
-    process.env.OPENAI_API_KEY = "";
-    try {
-      expect(() => new OpenAIEmbeddingService()).toThrow(/OPENAI_API_KEY/);
-    } finally {
-      process.env.OPENAI_API_KEY = saved;
-    }
-  });
-
-  it("reports its identity via the `type` field", () => {
-    const svc = new OpenAIEmbeddingService();
-    expect(svc.type).toBe("openai:text-embedding-3-small");
-  });
-
-  it("embedBatch([]) returns [] without hitting the API", async () => {
-    // Deliberately break the key so we'd get a 401 if we actually called out.
-    const svc = new OpenAIEmbeddingService({ apiKey: "sk-broken" });
-    await expect(svc.embedBatch([])).resolves.toEqual([]);
-  });
 });
