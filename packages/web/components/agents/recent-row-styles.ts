@@ -1,4 +1,5 @@
 import type { RecentSession } from "@beevibe/api/views/types";
+import { STATUS_DOT_CLASS } from "@/lib/status-dot";
 
 /**
  * Shared styling for the agent detail page's recent-activity rows —
@@ -11,14 +12,16 @@ import type { RecentSession } from "@beevibe/api/views/types";
 export type RecentRowStatus = RecentSession["status"];
 
 /**
- * Status → dot color/animation. `running` gets the breathing pulse to read
- * as live; `review` uses the review accent; everything else (`succeeded`)
- * lands on the muted "done" green.
+ * Status → dot color/animation, narrowed from the app-wide canonical map
+ * in `@/lib/status-dot` to the three statuses these rows can show.
+ * `running` gets the breathing pulse to read as live; `review` uses the
+ * review accent; everything else (`succeeded`) lands on the muted "done"
+ * green.
  */
 export const RECENT_ROW_DOT: Record<RecentRowStatus, string> = {
-  running: "bg-status-running animate-pulse-breathe",
-  review: "bg-status-review",
-  succeeded: "bg-status-done",
+  running: STATUS_DOT_CLASS.running,
+  review: STATUS_DOT_CLASS.review,
+  succeeded: STATUS_DOT_CLASS.succeeded,
 };
 
 /**

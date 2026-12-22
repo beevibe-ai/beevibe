@@ -4,6 +4,7 @@ import type {
   EscalationStatus,
   NegotiationStatus,
 } from "@beevibe/core";
+import { STATUS_DOT_CLASS } from "@/lib/status-dot";
 import { cn } from "@/lib/utils";
 
 interface DotPillConfig {
@@ -13,17 +14,21 @@ interface DotPillConfig {
   label: string;
 }
 
+/**
+ * Dots come from the canonical `STATUS_DOT_CLASS`; the pill's background,
+ * text and label stay here because they are specific to this surface.
+ */
 const TASK_PILL: Record<TaskStatus, DotPillConfig> = {
-  review: { dot: "bg-status-review", bg: "bg-status-review/10", text: "text-status-review", label: "review" },
-  blocked: { dot: "bg-status-blocked", bg: "bg-status-blocked/10", text: "text-status-blocked", label: "blocked" },
-  in_progress: { dot: "bg-status-running animate-pulse-breathe", bg: "bg-status-running/10", text: "text-status-running", label: "in progress" },
-  revision: { dot: "bg-status-running animate-pulse-breathe", bg: "bg-status-running/10", text: "text-status-running", label: "revision" },
-  needs_revision: { dot: "bg-status-running animate-pulse-breathe", bg: "bg-status-running/10", text: "text-status-running", label: "needs revision" },
-  done: { dot: "bg-status-done", bg: "bg-status-done/10", text: "text-status-done", label: "done" },
-  failed: { dot: "bg-status-failed", bg: "bg-status-failed/10", text: "text-status-failed", label: "failed" },
-  pending: { dot: "bg-status-pending", bg: "bg-secondary", text: "text-muted-foreground", label: "pending" },
-  assigned: { dot: "bg-status-pending", bg: "bg-secondary", text: "text-muted-foreground", label: "assigned" },
-  cancelled: { dot: "bg-status-cancelled", bg: "bg-secondary", text: "text-muted-foreground", label: "cancelled" },
+  review: { dot: STATUS_DOT_CLASS.review, bg: "bg-status-review/10", text: "text-status-review", label: "review" },
+  blocked: { dot: STATUS_DOT_CLASS.blocked, bg: "bg-status-blocked/10", text: "text-status-blocked", label: "blocked" },
+  in_progress: { dot: STATUS_DOT_CLASS.in_progress, bg: "bg-status-running/10", text: "text-status-running", label: "in progress" },
+  revision: { dot: STATUS_DOT_CLASS.revision, bg: "bg-status-running/10", text: "text-status-running", label: "revision" },
+  needs_revision: { dot: STATUS_DOT_CLASS.needs_revision, bg: "bg-status-running/10", text: "text-status-running", label: "needs revision" },
+  done: { dot: STATUS_DOT_CLASS.done, bg: "bg-status-done/10", text: "text-status-done", label: "done" },
+  failed: { dot: STATUS_DOT_CLASS.failed, bg: "bg-status-failed/10", text: "text-status-failed", label: "failed" },
+  pending: { dot: STATUS_DOT_CLASS.pending, bg: "bg-secondary", text: "text-muted-foreground", label: "pending" },
+  assigned: { dot: STATUS_DOT_CLASS.assigned, bg: "bg-secondary", text: "text-muted-foreground", label: "assigned" },
+  cancelled: { dot: STATUS_DOT_CLASS.cancelled, bg: "bg-secondary", text: "text-muted-foreground", label: "cancelled" },
 };
 
 const SESSION_PILL: Record<SessionStatus, { bg: string; text: string; label: string; pulse?: boolean }> = {
@@ -79,7 +84,9 @@ export function SessionStatusPill({ status, className }: { status: SessionStatus
         className,
       )}
     >
-      {config.pulse ? <span className="animate-pulse-breathe h-1.5 w-1.5 rounded-full bg-status-running" /> : null}
+      {config.pulse ? (
+        <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT_CLASS.running)} />
+      ) : null}
       {config.label}
     </span>
   );
