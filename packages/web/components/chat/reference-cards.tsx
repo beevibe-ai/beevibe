@@ -6,6 +6,7 @@ import { useAgent } from "@/lib/hooks/use-agents";
 import { useSession } from "@/lib/hooks/use-sessions";
 import { useTask } from "@/lib/hooks/use-tasks";
 import { sessionHref, shortId } from "@/lib/format";
+import { statusDotClass } from "@/lib/status-dot";
 import { cn } from "@/lib/utils";
 
 export function ReferenceCards({ ids }: { ids: string[] }) {
@@ -140,23 +141,8 @@ function CardMissing({ label, id }: { label: string; id: string }) {
   );
 }
 
-const STATUS_DOT: Record<string, string> = {
-  pending: "bg-status-pending",
-  in_progress: "bg-status-running",
-  running: "bg-status-running",
-  done: "bg-status-done",
-  succeeded: "bg-status-done",
-  blocked: "bg-status-blocked",
-  failed: "bg-status-failed",
-  cancelled: "bg-muted-foreground/40",
-  review: "bg-status-review",
-  revision: "bg-status-review",
-};
-
 function StatusDot({ status }: { status: string }) {
   return (
-    <span
-      className={cn("h-1.5 w-1.5 rounded-full shrink-0", STATUS_DOT[status] ?? "bg-muted-foreground/40")}
-    />
+    <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", statusDotClass(status))} />
   );
 }
