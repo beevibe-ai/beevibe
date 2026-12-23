@@ -1,5 +1,10 @@
 import { tmpdir } from "node:os";
-import type { RuntimeContext, RuntimeHealth, RuntimeResult } from "../ports/runtime.js";
+import type {
+  RuntimeContext,
+  RuntimeHealth,
+  RuntimeResult,
+  RuntimeStep,
+} from "../ports/runtime.js";
 import { type CliProcessResult, runCliProcess } from "./claude-code/spawn.js";
 
 /**
@@ -207,4 +212,118 @@ export function finalizeCliResult(
     exit_code: result.exitCode,
     ...(stderrTail ? { stderr: stderrTail } : {}),
   };
+}
+
+/**
+ * Build the env for a CLI subprocess: the executor's own environment, minus
+ * the provider auth vars the runtime wants stripped, plus the session's
+ * per-spawn overrides.
+ *
+ * Order is load-bearing and matches what all three runtimes already did:
+ * `context.env` is applied *after* the deletions, so a value the caller set
+ * deliberately still wins over the strip list.
+ *
+ * `stripVars` is per-runtime because the right thing to strip differs:
+ * claude-code drops Anthropic auth *and* the nesting-guard vars, codex drops
+ * OpenAI auth, and opencode strips nothing at all (it depends on provider
+ * keys being present to know where to route).
+ */
+export function buildCliEnv(
+  context: RuntimeContext,
+  stripVars: readonly string[] = [],
+): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { ...process.env };
+  for (const key of stripVars) delete env[key];
+  if (context.env) Object.assign(env, context.env);
+  return env;
+}
+
+/**
+ * The provider-specific half of a CLI session: how to spawn it and how to
+ * read its event stream. Everything else about running one is identical
+ * across the runtimes and lives in {@link runCliSession}.
+ */
+export interface CliSessionSpec<E> {
+  /** Log tag for the stdout-truncation warning, e.g. `"CodexRuntime"`. */
+  runtimeTag: string;
+  command: string;
+  args: string[];
+  cwd: string;
+  env: Record<string, string | undefined>;
+  /**
+   * Piped to the CLI's stdin. Only claude-code uses this — codex and
+   * opencode take the prompt on argv (see {@link composePrompt}).
+   */
+  stdin?: string;
+  /** Parse one NDJSON line into a provider event; `null` to skip the line. */
+  parseLine: (line: string) => E | null;
+  /** Project one event into zero or more live-transcript steps. */
+  extractSteps: (event: E) => RuntimeStep[];
+  /** Map the collected event stream to a result once the process has exited. */
+  parseResult: (events: E[], exitCode: number | null) => RuntimeResult;
+  /**
+   * Ran once the process has settled, before the result is built, on *every*
+   * path — abort included. For per-spawn scratch files the CLI leaves behind
+   * (codex's `--output-last-message`): read what you need into a closure
+   * variable here and have `parseResult` use it.
+   */
+  onSettled?: () => void;
+}
+
+/**
+ * Run one CLI subprocess session end to end.
+ *
+ * All three CLI runtimes (claude-code, codex, opencode) had this same
+ * sequence written out by hand: collect events off stdout line by line,
+ * forward each one's steps to `context.onStep` as they arrive, spawn, flush
+ * the trailing partial line, warn on truncation, short-circuit an abort into
+ * `cancelled`, then merge process metadata into the parsed result.
+ *
+ * Only the four provider-specific hooks in {@link CliSessionSpec} differed.
+ * Keeping the sequence in one place matters because the subtle parts of it
+ * are easy to get half-right: steps must stream *during* the run rather than
+ * after it (so the UI isn't blank until exit), `flush()` must happen before
+ * the result is parsed (or a stream with no trailing newline silently loses
+ * its last event), and the abort check must come before `parseResult` (or a
+ * cancelled session is reported as a failure).
+ */
+export async function runCliSession<E>(
+  context: RuntimeContext,
+  spec: CliSessionSpec<E>,
+): Promise<RuntimeResult> {
+  // Parse incrementally during streaming rather than re-parsing the whole of
+  // stdout after close. The line reader handles chunk boundaries — a single
+  // JSON event can arrive split across chunks, or several can share one.
+  const events: E[] = [];
+  const stdout = createStdoutLineReader((line) => {
+    const event = spec.parseLine(line);
+    if (!event) return;
+    events.push(event);
+    if (!context.onStep) return;
+    for (const step of spec.extractSteps(event)) context.onStep(step);
+  });
+
+  const result = await runCliProcess({
+    command: spec.command,
+    args: spec.args,
+    cwd: spec.cwd,
+    env: spec.env,
+    ...(spec.stdin !== undefined ? { stdin: spec.stdin } : {}),
+    abortSignal: context.abort_signal,
+    onSpawn: ({ pid, process_group_id }) => {
+      context.onSpawn?.({ process_pid: pid, process_group_id });
+    },
+    onLog: stdout.onLog,
+  });
+
+  // Emit any final partial line (a stream that ended without a trailing \n).
+  stdout.flush();
+
+  warnIfTruncated(spec.runtimeTag, result);
+
+  spec.onSettled?.();
+
+  if (result.aborted) return cancelledResult(result);
+
+  return finalizeCliResult(spec.parseResult(events, result.exitCode), result);
 }

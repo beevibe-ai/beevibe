@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CliProcessResult } from "./claude-code/spawn.js";
-import type { RuntimeResult } from "../ports/runtime.js";
+import type { CliProcessOptions, CliProcessResult } from "./claude-code/spawn.js";
+import * as spawnModule from "./claude-code/spawn.js";
+import type { RuntimeContext, RuntimeResult, RuntimeStep } from "../ports/runtime.js";
 import {
+  buildCliEnv,
   cancelledResult,
   createStdoutLineReader,
   finalizeCliResult,
+  runCliSession,
   warnIfTruncated,
 } from "./runtime-common.js";
 
@@ -145,5 +148,193 @@ describe("finalizeCliResult", () => {
   it("omits stderr on failure when the CLI wrote nothing", () => {
     const failed: RuntimeResult = { status: "failed", output: "" };
     expect(finalizeCliResult(failed, cliResult({ stderr: "", exitCode: 1 })).stderr).toBeUndefined();
+  });
+});
+
+function runtimeContext(overrides: Partial<RuntimeContext> = {}): RuntimeContext {
+  return {
+    intent: "do the thing",
+    system_prompt_append: "",
+    workspace: { agent_id: "agent_1", path: "/tmp/ws" },
+    ...overrides,
+  } as RuntimeContext;
+}
+
+describe("buildCliEnv", () => {
+  afterEach(() => {
+    delete process.env.RC_TEST_SECRET;
+    delete process.env.RC_TEST_KEEP;
+  });
+
+  it("starts from the executor's own environment", () => {
+    process.env.RC_TEST_KEEP = "kept";
+    expect(buildCliEnv(runtimeContext()).RC_TEST_KEEP).toBe("kept");
+  });
+
+  it("strips the named vars so they don't leak into the subprocess", () => {
+    process.env.RC_TEST_SECRET = "leaked";
+    const env = buildCliEnv(runtimeContext(), ["RC_TEST_SECRET"]);
+    expect("RC_TEST_SECRET" in env).toBe(false);
+  });
+
+  it("applies context.env after the strip list, so a deliberate override wins", () => {
+    // Order matters: the runtimes strip provider auth to force subscription
+    // billing, but a caller that sets the same var explicitly means it.
+    process.env.RC_TEST_SECRET = "ambient";
+    const env = buildCliEnv(
+      runtimeContext({ env: { RC_TEST_SECRET: "explicit" } }),
+      ["RC_TEST_SECRET"],
+    );
+    expect(env.RC_TEST_SECRET).toBe("explicit");
+  });
+
+  it("does not mutate process.env", () => {
+    process.env.RC_TEST_SECRET = "ambient";
+    buildCliEnv(runtimeContext(), ["RC_TEST_SECRET"]);
+    expect(process.env.RC_TEST_SECRET).toBe("ambient");
+  });
+});
+
+describe("runCliSession", () => {
+  interface Evt {
+    n: number;
+  }
+
+  let lastOptions: CliProcessOptions | undefined;
+
+  function mockRunCli(result: Partial<CliProcessResult> = {}): void {
+    const settled = cliResult(result);
+    vi.spyOn(spawnModule, "runCliProcess").mockImplementation(async (opts) => {
+      lastOptions = opts;
+      // Replay the canned stdout through the caller's line reader, the way a
+      // real spawn streams it.
+      if (settled.stdout) opts.onLog?.("stdout", settled.stdout);
+      return settled;
+    });
+  }
+
+  function spec(overrides: Record<string, unknown> = {}) {
+    return {
+      runtimeTag: "TestRuntime",
+      command: "testcli",
+      args: ["--json"],
+      cwd: "/tmp/ws",
+      env: {},
+      parseLine: (line: string): Evt | null => {
+        const t = line.trim();
+        return t ? ({ n: Number(t) } as Evt) : null;
+      },
+      extractSteps: (e: Evt): RuntimeStep[] => [
+        { kind: "assistant_text", content: String(e.n) } as RuntimeStep,
+      ],
+      parseResult: (events: Evt[], exitCode: number | null): RuntimeResult => ({
+        status: "completed",
+        output: `${events.map((e) => e.n).join(",")}|${exitCode}`,
+      }),
+      ...overrides,
+    };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    lastOptions = undefined;
+  });
+
+  it("collects parsed events and hands them to parseResult with the exit code", async () => {
+    mockRunCli({ stdout: "1\n2\n3\n", exitCode: 0 });
+    const out = await runCliSession(runtimeContext(), spec());
+    expect(out.output).toBe("1,2,3|0");
+    expect(out.status).toBe("completed");
+  });
+
+  it("streams steps during the run rather than after it", async () => {
+    const steps: RuntimeStep[] = [];
+    mockRunCli({ stdout: "7\n8\n" });
+    await runCliSession(
+      runtimeContext({ onStep: (s) => steps.push(s) }),
+      spec(),
+    );
+    expect(steps.map((s) => s.content)).toEqual(["7", "8"]);
+  });
+
+  it("skips lines the parser rejects", async () => {
+    mockRunCli({ stdout: "1\n\n\n2\n" });
+    expect((await runCliSession(runtimeContext(), spec())).output).toBe("1,2|0");
+  });
+
+  it("flushes a trailing partial line, so the last event is not lost", async () => {
+    // No trailing newline — the regression this guards is a CLI whose final
+    // event never reaches the parser.
+    mockRunCli({ stdout: "1\n2" });
+    expect((await runCliSession(runtimeContext(), spec())).output).toBe("1,2|0");
+  });
+
+  it("reports an aborted run as cancelled, not as a parsed result", async () => {
+    mockRunCli({ stdout: "1\n", aborted: true, exitCode: null });
+    const out = await runCliSession(runtimeContext(), spec());
+    expect(out.status).toBe("cancelled");
+    expect(out.output).toBe("Session cancelled.");
+  });
+
+  it("merges process metadata into the result", async () => {
+    mockRunCli({ stdout: "1\n", exitCode: 0 });
+    const out = await runCliSession(runtimeContext(), spec());
+    expect(out.process_pid).toBe(4242);
+    expect(out.process_group_id).toBe(4242);
+    expect(out.exit_code).toBe(0);
+  });
+
+  it("forwards spawn metadata to context.onSpawn", async () => {
+    const seen: Array<{ process_pid: number }> = [];
+    mockRunCli({ stdout: "1\n" });
+    await runCliSession(
+      runtimeContext({ onSpawn: (m) => seen.push(m) }),
+      spec(),
+    );
+    lastOptions?.onSpawn?.({ pid: 77, process_group_id: 77 });
+    expect(seen).toEqual([{ process_pid: 77, process_group_id: 77 }]);
+  });
+
+  it("runs onSettled before parseResult, so a scratch file can be read into it", async () => {
+    mockRunCli({ stdout: "1\n" });
+    let extra = "unset";
+    const out = await runCliSession(
+      runtimeContext(),
+      spec({
+        onSettled: () => {
+          extra = "read";
+        },
+        parseResult: (): RuntimeResult => ({ status: "completed", output: extra }),
+      }),
+    );
+    expect(out.output).toBe("read");
+  });
+
+  it("runs onSettled on the abort path too, so cleanup still happens", async () => {
+    mockRunCli({ stdout: "1\n", aborted: true });
+    let cleaned = false;
+    const out = await runCliSession(
+      runtimeContext(),
+      spec({ onSettled: () => void (cleaned = true) }),
+    );
+    expect(cleaned).toBe(true);
+    expect(out.status).toBe("cancelled");
+  });
+
+  it("passes stdin through only when the spec sets it", async () => {
+    mockRunCli({ stdout: "1\n" });
+    await runCliSession(runtimeContext(), spec());
+    expect("stdin" in (lastOptions ?? {})).toBe(false);
+
+    await runCliSession(runtimeContext(), spec({ stdin: "prompt text" }));
+    expect(lastOptions?.stdin).toBe("prompt text");
+  });
+
+  it("warns once when stdout hit the capture cap", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockRunCli({ stdout: "1\n", truncated: true });
+    await runCliSession(runtimeContext(), spec());
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain("TestRuntime");
   });
 });

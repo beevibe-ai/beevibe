@@ -59,6 +59,11 @@ import { listPromotions } from "../views/promotions.js";
 import { listActivity } from "../views/activity.js";
 import { getWorkProduct } from "../views/work-product.js";
 import { listInbox } from "../views/inbox.js";
+import {
+  ACTIVITY_LIMIT,
+  INBOX_LIMIT,
+  resolveLimitParam,
+} from "../views/limits.js";
 import { getAgentNetwork } from "../views/agent-network.js";
 import {
   invalidBody,
@@ -515,10 +520,10 @@ export function createViewRouter(deps: ViewRoutesDeps): Router {
 
   router.get("/promotion", async (req, res) => {
     if (!requireHuman(req, res)) return;
-    const limitRaw = typeof req.query.limit === "string" ? Number(req.query.limit) : NaN;
-    const limit = Number.isFinite(limitRaw) ? limitRaw : undefined;
     try {
-      const events = await listPromotions(deps.pool, req.caller.personId, { limit });
+      const events = await listPromotions(deps.pool, req.caller.personId, {
+        limit: numericQueryParam(req.query.limit),
+      });
       res.json(events);
     } catch (err) {
       handleError(err, res, "promotion list");
@@ -532,13 +537,10 @@ export function createViewRouter(deps: ViewRoutesDeps): Router {
       scopeParam && SCOPES.has(scopeParam as MemoryScope)
         ? (scopeParam as MemoryScope)
         : undefined;
-    const limitRaw = typeof req.query.limit === "string" ? Number(req.query.limit) : NaN;
-    const limit = Number.isFinite(limitRaw) ? limitRaw : undefined;
-
     try {
       const facts = await listMemoryFacts(deps.pool, req.caller.personId, {
         scope,
-        limit,
+        limit: numericQueryParam(req.query.limit),
       });
       res.json(facts);
     } catch (err) {
@@ -603,8 +605,7 @@ export function createViewRouter(deps: ViewRoutesDeps): Router {
   router.get("/inbox", async (req, res) => {
     if (!requireHuman(req, res)) return;
     try {
-      const limitParam = typeof req.query.limit === "string" ? Number(req.query.limit) : 50;
-      const limit = Number.isFinite(limitParam) && limitParam > 0 && limitParam <= 200 ? limitParam : 50;
+      const limit = resolveLimitParam(req.query.limit, INBOX_LIMIT);
       const items = await listInbox(deps.pool, req.caller.personId, { limit });
       res.json(items);
     } catch (err) {
@@ -615,12 +616,7 @@ export function createViewRouter(deps: ViewRoutesDeps): Router {
   router.get("/activity", async (req, res) => {
     if (!requireHuman(req, res)) return;
     try {
-      const limitParam =
-        typeof req.query.limit === "string" ? Number(req.query.limit) : 20;
-      const limit =
-        Number.isFinite(limitParam) && limitParam > 0 && limitParam <= 100
-          ? limitParam
-          : 20;
+      const limit = resolveLimitParam(req.query.limit, ACTIVITY_LIMIT);
       const entries = await listActivity(deps.pool, req.caller.personId, limit);
       res.json(entries);
     } catch (err) {
@@ -629,4 +625,20 @@ export function createViewRouter(deps: ViewRoutesDeps): Router {
   });
 
   return router;
+}
+
+/**
+ * Read a numeric query param, or `undefined` when it is absent or not a
+ * number.
+ *
+ * Used by the two routes that forward the limit for the view to clamp
+ * (`/promotion`, `/memory/fact`) — `undefined` means "no preference", and
+ * `clampLimit` in the view supplies that view's own default and ceiling.
+ * `/inbox` and `/activity` instead resolve the param at the route, under the
+ * stricter out-of-band-means-default rule; they use `resolveLimitParam`.
+ */
+function numericQueryParam(raw: unknown): number | undefined {
+  if (typeof raw !== "string") return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
 }
