@@ -23,6 +23,7 @@ import type { ApiClient } from "./api-client.js";
 import { createEventBatcher } from "./event-batcher.js";
 import { error, log } from "./logger.js";
 import type { DispatchPayload, RunRepoArtifact } from "./spawner.js";
+import { errorMessage } from "@beevibe/core";
 
 export interface RunRepoDeps {
   api: ApiClient;
@@ -173,7 +174,7 @@ export async function runRepoDispatch(
   } catch (err) {
     error(
       "[daemon/repo-run] /runtime/done POST failed:",
-      err instanceof Error ? err.message : String(err),
+      errorMessage(err),
     );
   }
 }

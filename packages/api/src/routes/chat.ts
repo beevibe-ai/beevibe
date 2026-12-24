@@ -34,6 +34,7 @@ import {
   type PersonRepository,
   type RuntimeRepository,
   type SessionRepository,
+  errorMessage,
 } from "@beevibe/core";
 import type { DispatchService } from "@beevibe/core/services/dispatch-service";
 import type { ResumeReason } from "@beevibe/core/services/agent-session";
@@ -681,7 +682,7 @@ export function createChatRouter(deps: ChatRoutesDeps): Router {
           .catch((err: unknown) =>
             console.error(
               "[chat route] onboarding_completed_at flip failed:",
-              err instanceof Error ? err.message : String(err),
+              errorMessage(err),
             ),
           );
       }

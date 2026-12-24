@@ -20,6 +20,7 @@
 import type { SessionEventKind } from "@beevibe/core";
 import type { ApiClient } from "./api-client.js";
 import { warn } from "./logger.js";
+import { errorMessage } from "@beevibe/core";
 
 /** Flush once this many events are buffered, without waiting for the timer. */
 const BATCH_MAX = 16;
@@ -71,7 +72,7 @@ export function createEventBatcher(opts: {
     } catch (err) {
       warn(
         `${opts.tag} /runtime/events POST failed; events dropped:`,
-        err instanceof Error ? err.message : String(err),
+        errorMessage(err),
       );
     }
   };

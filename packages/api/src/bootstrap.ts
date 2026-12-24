@@ -63,6 +63,7 @@ import { RuntimeWsServer } from "./runtime/ws-server.js";
 import { SseManager } from "./sse/manager.js";
 import { SseListener } from "./sse/listener.js";
 import { OwnerLookup } from "./sse/owner-lookup.js";
+import { errorMessage } from "@beevibe/core";
 
 export interface BootstrapConfig {
   databaseUrl: string;
@@ -445,7 +446,7 @@ export async function bootstrap(cfg: BootstrapConfig): Promise<BootstrapResult> 
         } catch (err) {
           console.warn(
             "[onSessionComplete] run_repo task→review failed:",
-            err instanceof Error ? err.message : String(err),
+            errorMessage(err),
           );
         }
       }

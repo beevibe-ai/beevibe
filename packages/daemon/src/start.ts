@@ -12,6 +12,7 @@ import { getConfigRoot, loadConfig } from "./config.js";
 import { log, warn } from "./logger.js";
 import { syncSkillsCache } from "./skills-cache.js";
 import { Supervisor } from "./supervisor.js";
+import { errorMessage } from "@beevibe/core";
 
 export interface StartOptions {
   /** Dev-only `~/.beevibe` override; see config.ts:getConfigRoot. */
@@ -38,7 +39,7 @@ export async function runStart(options: StartOptions = {}): Promise<void> {
     (err: unknown) => {
       warn(
         "[daemon] skills sync failed; continuing without skills:",
-        err instanceof Error ? err.message : String(err),
+        errorMessage(err),
       );
       return undefined;
     },
@@ -89,7 +90,7 @@ export async function runStart(options: StartOptions = {}): Promise<void> {
   process.on("unhandledRejection", (reason) => {
     warn(
       "[daemon] unhandledRejection (continuing):",
-      reason instanceof Error ? reason.message : String(reason),
+      errorMessage(reason),
     );
   });
 

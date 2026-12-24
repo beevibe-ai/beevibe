@@ -16,6 +16,7 @@ import {
   type RepoRun,
   type RepoRunRepository,
   type WorkProductRepository,
+  errorMessage,
 } from "@beevibe/core";
 import { requireHuman } from "../auth/middleware.js";
 import { readArtifactBody } from "../views/work-product.js";
@@ -233,7 +234,7 @@ export function createLearnedSkillsRouter(deps: LearnedSkillsRouterDeps): Router
       console.error("[learned-skills/publish]", err);
       res.status(500).json({
         error: "publish_failed",
-        message: err instanceof Error ? err.message : String(err),
+        message: errorMessage(err),
       });
     }
   });
