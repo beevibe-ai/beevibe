@@ -1,4 +1,6 @@
 import type { Request, Response } from "express";
+import { errorMessage, type Agent, type AgentRepository } from "@beevibe/core";
+import type { AgentToolResult } from "../tools/types.js";
 
 /**
  * Read a required route param, 400-ing when Express hands back an empty
@@ -146,7 +148,53 @@ export function makeErrorHandler(
     console.error(context ? `[${tag}: ${context}]` : `[${tag}]`, err);
     res.status(500).json({
       error: "internal_error",
-      message: err instanceof Error ? err.message : String(err),
+      message: errorMessage(err),
     });
   };
+}
+
+/**
+ * Resolve the human caller's primary agent, 404-ing when they have none.
+ *
+ * `/find-repo` and `/capabilities/use-repo` both exist to run an agent
+ * tool on a human caller's behalf, so both had to answer "which agent is
+ * this human?" first — and both spelled out the same lookup and the same
+ * `no_agent` body, with a comment on the second saying "Same pattern as
+ * /find-repo". Any future route that fronts an agent tool needs the same
+ * three lines, so they live here.
+ *
+ * Returns `undefined` after responding, so the caller's next line is
+ * `if (!agent) return;` — the same guard convention as `requireHuman`.
+ */
+export async function requirePrimaryAgent(
+  res: Response,
+  agentRepo: AgentRepository,
+  personId: string,
+): Promise<Agent | undefined> {
+  const agent = await agentRepo.findTopLevelForOwner(personId);
+  if (!agent) {
+    res.status(404).json({ error: "no_agent", message: "Caller has no primary agent." });
+    return undefined;
+  }
+  return agent;
+}
+
+/**
+ * Relay an `AgentToolResult` to an HTTP caller: 400 + the tool's own
+ * error content when the tool failed, `okStatus` + its content otherwise.
+ *
+ * The two agent-tool-fronting routes mapped the result by hand. 400 (not
+ * 500) is deliberate and pre-existing: a tool's `isError` is a rejected
+ * input or an unmet precondition the caller can fix, not a server fault.
+ *
+ * `okStatus` is a parameter because the success codes genuinely differ —
+ * `/find-repo` returns the ranking inline (200) while
+ * `/capabilities/use-repo` only queues a container run (202).
+ */
+export function sendToolResult(
+  res: Response,
+  result: AgentToolResult,
+  okStatus = 200,
+): void {
+  res.status(result.isError ? 400 : okStatus).json(result.content);
 }

@@ -26,6 +26,7 @@ import type {
   PersonRepository,
   RuntimeRegistry,
 } from "@beevibe/core";
+import { errorSummary } from "@beevibe/core";
 import { requireHuman } from "../auth/middleware.js";
 import { invalidBody } from "./http-errors.js";
 
@@ -132,22 +133,16 @@ export function createMeRouter(deps: MeRoutesDeps): Router {
             message:
               cliResult.status === "fulfilled"
                 ? cliResult.value.error ?? "claude --version exited non-zero"
-                : errMsg(cliResult.reason),
+                : errorSummary(cliResult.reason),
           },
       openai: embedSkipped
         ? { ok: true, skipped: true }
         : embedResult.status === "fulfilled"
         ? { ok: true }
-        : { ok: false, message: errMsg((embedResult as PromiseRejectedResult).reason) },
+        : { ok: false, message: errorSummary((embedResult as PromiseRejectedResult).reason) },
     });
   });
 
   return router;
 }
 
-function errMsg(err: unknown): string {
-  if (err instanceof Error) {
-    return err.message.split("\n")[0]!.slice(0, 200);
-  }
-  return String(err).slice(0, 200);
-}

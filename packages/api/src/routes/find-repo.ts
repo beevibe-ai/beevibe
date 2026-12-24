@@ -16,6 +16,7 @@ import type {
   LearnedSkillRepository,
 } from "@beevibe/core";
 import { requireHuman } from "../auth/middleware.js";
+import { requirePrimaryAgent, sendToolResult } from "./http-errors.js";
 import { createFindRepoTool } from "../tools/find-repo.js";
 
 export interface FindRepoRouterDeps {
@@ -46,12 +47,8 @@ export function createFindRepoRouter(deps: FindRepoRouterDeps): Router {
       // primary team agent and use its id. If they have no agent at
       // all, the ranker just gets zero learned-skill matches and the
       // other 3 tiers still work.
-      const personId = req.caller!.personId;
-      const agent = await deps.agentRepo.findTopLevelForOwner(personId);
-      if (!agent) {
-        res.status(404).json({ error: "no_agent", message: "Caller has no primary agent." });
-        return;
-      }
+      const agent = await requirePrimaryAgent(res, deps.agentRepo, req.caller!.personId);
+      if (!agent) return;
 
       const tool = createFindRepoTool(
         { agentId: agent.id },
@@ -61,12 +58,7 @@ export function createFindRepoRouter(deps: FindRepoRouterDeps): Router {
           embeddings: deps.embeddings,
         },
       );
-      const result = await tool.handler({ goal, limit });
-      if (result.isError) {
-        res.status(400).json(result.content);
-        return;
-      }
-      res.status(200).json(result.content);
+      sendToolResult(res, await tool.handler({ goal, limit }));
     } catch (err) {
       console.error("[find-repo/search]", err);
       res.status(500).json({ error: "search_failed" });
