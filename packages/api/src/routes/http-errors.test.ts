@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
+import type { Agent, AgentRepository } from "@beevibe/core";
 import {
   invalidBody,
   loadOwned,
   requireNullableString,
   requireParam,
+  requirePrimaryAgent,
+  sendToolResult,
 } from "./http-errors.js";
 
 function fakeRes(): Response & { statusCode?: number; body?: unknown } {
@@ -217,5 +220,57 @@ describe("requireNullableString", () => {
     expect(res.body).toMatchObject({
       message: "expected { runtime_id: string | null }",
     });
+  });
+});
+
+describe("requirePrimaryAgent", () => {
+  function fakeAgentRepo(agent: Agent | undefined): AgentRepository {
+    return { findTopLevelForOwner: vi.fn(async () => agent) } as unknown as AgentRepository;
+  }
+
+  it("returns the agent and answers nothing when the caller has one", async () => {
+    const agent = { id: "agent_1" } as Agent;
+    const res = fakeRes();
+    expect(await requirePrimaryAgent(res, fakeAgentRepo(agent), "person_1")).toBe(agent);
+    expect(res.statusCode).toBeUndefined();
+  });
+
+  it("404s with the no_agent envelope when the caller has none", async () => {
+    const res = fakeRes();
+    expect(await requirePrimaryAgent(res, fakeAgentRepo(undefined), "person_1")).toBeUndefined();
+    expect(res.statusCode).toBe(404);
+    expect(res.body).toEqual({
+      error: "no_agent",
+      message: "Caller has no primary agent.",
+    });
+  });
+
+  it("looks the agent up for the person it was given", async () => {
+    const repo = fakeAgentRepo({ id: "agent_1" } as Agent);
+    await requirePrimaryAgent(fakeRes(), repo, "person_42");
+    expect(repo.findTopLevelForOwner).toHaveBeenCalledWith("person_42");
+  });
+});
+
+describe("sendToolResult", () => {
+  it("200s with the tool's content on success", () => {
+    const res = fakeRes();
+    sendToolResult(res, { content: { candidates: [] } });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ candidates: [] });
+  });
+
+  it("honours a non-200 success code", () => {
+    // /capabilities/use-repo only queues a container run, so it answers 202.
+    const res = fakeRes();
+    sendToolResult(res, { content: { run_id: "repo_1" } }, 202);
+    expect(res.statusCode).toBe(202);
+  });
+
+  it("400s on isError — a tool failure is the caller's to fix, not a 500", () => {
+    const res = fakeRes();
+    sendToolResult(res, { content: { error: "invalid_goal" }, isError: true }, 202);
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toEqual({ error: "invalid_goal" });
   });
 });
