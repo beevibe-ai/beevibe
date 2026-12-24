@@ -70,10 +70,7 @@ export function createEventBatcher(opts: {
     try {
       await opts.api.post("/runtime/events", { events });
     } catch (err) {
-      warn(
-        `${opts.tag} /runtime/events POST failed; events dropped:`,
-        errorMessage(err),
-      );
+      warn(`${opts.tag} /runtime/events POST failed; events dropped:`, errorMessage(err));
     }
   };
 

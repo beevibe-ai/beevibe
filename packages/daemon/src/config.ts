@@ -64,11 +64,7 @@ export function loadConfig(configRoot?: string): DaemonConfig | undefined {
   try {
     return JSON.parse(readFileSync(path, "utf8")) as DaemonConfig;
   } catch (err) {
-    throw new Error(
-      `Daemon config at ${path} is malformed: ${
-        errorMessage(err)
-      }`,
-    );
+    throw new Error(`Daemon config at ${path} is malformed: ${errorMessage(err)}`);
   }
 }
 

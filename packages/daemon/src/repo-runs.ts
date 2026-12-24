@@ -172,10 +172,7 @@ export async function runRepoDispatch(
   try {
     await deps.api.post("/runtime/done", done);
   } catch (err) {
-    error(
-      "[daemon/repo-run] /runtime/done POST failed:",
-      errorMessage(err),
-    );
+    error("[daemon/repo-run] /runtime/done POST failed:", errorMessage(err));
   }
 }
 

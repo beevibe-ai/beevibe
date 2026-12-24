@@ -444,10 +444,7 @@ export async function bootstrap(cfg: BootstrapConfig): Promise<BootstrapResult> 
         try {
           await taskRepo.update(session.task_id, { status: "review" });
         } catch (err) {
-          console.warn(
-            "[onSessionComplete] run_repo task→review failed:",
-            errorMessage(err),
-          );
+          console.warn("[onSessionComplete] run_repo task→review failed:", errorMessage(err));
         }
       }
       // Auto-retry-then-fail for task sessions whose agent exited

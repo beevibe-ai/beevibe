@@ -171,9 +171,6 @@ export async function runDispatch(
   try {
     await deps.api.post("/runtime/done", done);
   } catch (err) {
-    error(
-      "[daemon/spawner] /runtime/done POST failed:",
-      errorMessage(err),
-    );
+    error("[daemon/spawner] /runtime/done POST failed:", errorMessage(err));
   }
 }
