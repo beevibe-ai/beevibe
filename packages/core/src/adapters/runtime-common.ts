@@ -1,15 +1,28 @@
 import { tmpdir } from "node:os";
-import type { RuntimeContext, RuntimeHealth, RuntimeResult } from "../ports/runtime.js";
+import type {
+  RuntimeContext,
+  RuntimeHealth,
+  RuntimeResult,
+  RuntimeStep,
+} from "../ports/runtime.js";
 import { type CliProcessResult, runCliProcess } from "./claude-code/spawn.js";
 
 /**
- * Shared helpers for the CLI-subprocess runtimes (claude-code, codex,
+ * Shared machinery for the CLI-subprocess runtimes (claude-code, codex,
  * opencode). Each of those adapters spawns a `claude`/`codex`/`opencode`
  * process, reads an NDJSON event stream off stdout, and maps the result to a
- * `RuntimeResult`. The pieces that were byte-for-byte identical across the
- * adapters live here so there is a single source of truth; the provider-
- * specific event schemas and their `switch`-based parsers stay in each
- * adapter's own `stream-json.ts` (they are genuinely different and must).
+ * `RuntimeResult`.
+ *
+ * {@link runCliSession} is the whole `execute()` skeleton — the three
+ * adapters were running the same steps in the same order around their own
+ * argv and event schema, so the ordering, the abort short-circuit and the
+ * truncation warning live here and a fix to any of them lands for every
+ * runtime at once. The rest of this module is the smaller helpers that
+ * skeleton and the adapters are built from.
+ *
+ * What stays per-adapter: argv construction, env scrubbing, and the
+ * provider-specific event schemas with their `switch`-based parsers in each
+ * adapter's own `stream-json.ts` (those are genuinely different and must be).
  */
 
 /**
@@ -207,4 +220,96 @@ export function finalizeCliResult(
     exit_code: result.exitCode,
     ...(stderrTail ? { stderr: stderrTail } : {}),
   };
+}
+
+
+/**
+ * Everything a CLI runtime's `execute` needs beyond the shared skeleton:
+ * how to spawn the process, how to read its event stream, and how to turn
+ * the collected events into a `RuntimeResult`.
+ *
+ * `E` is the adapter's own event type — `StreamJsonMessage`, `CodexEvent`,
+ * `OpenCodeEvent`. The skeleton never looks inside one.
+ */
+export interface CliSessionSpec<E> {
+  /** Prefix for the stdout-truncation warning, e.g. `"CodexRuntime"`. */
+  runtimeTag: string;
+  command: string;
+  args: string[];
+  cwd: string;
+  env: Record<string, string | undefined>;
+  /**
+   * Piped to the CLI's stdin. Claude Code takes the prompt this way
+   * (`--print -`); codex and opencode pass it on argv, so they omit it.
+   */
+  stdin?: string;
+  /** Parse one NDJSON line into an event, or `null` to skip the line. */
+  parseLine: (line: string) => E | null;
+  /** Live-transcript steps for one event. `[]` for lifecycle-only events. */
+  extractSteps: (event: E) => RuntimeStep[];
+  /** Fold the whole event stream into a result. Not called when aborted. */
+  buildResult: (
+    events: E[],
+    exitCode: number | null,
+  ) => Omit<RuntimeResult, "process_pid" | "process_group_id">;
+  /**
+   * Best-effort teardown for per-spawn scratch state, run after the result
+   * is built on every path (success, abort, throw). Codex uses it to delete
+   * the `--output-last-message` file it leaves behind.
+   */
+  cleanup?: () => void;
+}
+
+/**
+ * The `execute` skeleton shared by every CLI-subprocess runtime.
+ *
+ * All three adapters were running the same eight steps in the same order:
+ * accumulate events off a line-buffered stdout, emit a `RuntimeStep` per
+ * event while streaming, spawn through {@link runCliProcess} forwarding
+ * `onSpawn` and `abort_signal`, flush the trailing partial line, warn on a
+ * truncated capture, short-circuit an abort to {@link cancelledResult}, and
+ * merge process metadata in via {@link finalizeCliResult}. Only the argv,
+ * the env scrubbing and the event schema differ, and those stay in the
+ * adapters — the ordering and the abort/truncation handling live here so a
+ * fix lands for every runtime at once.
+ */
+export async function runCliSession<E>(
+  context: RuntimeContext,
+  spec: CliSessionSpec<E>,
+): Promise<RuntimeResult> {
+  const events: E[] = [];
+  // Parse incrementally during streaming rather than re-reading all of
+  // stdout after close; the line reader handles chunk boundaries, since a
+  // single JSON event can arrive split across chunks.
+  const stdout = createStdoutLineReader((line) => {
+    const event = spec.parseLine(line);
+    if (!event) return;
+    events.push(event);
+    if (!context.onStep) return;
+    for (const step of spec.extractSteps(event)) context.onStep(step);
+  });
+
+  try {
+    const result = await runCliProcess({
+      command: spec.command,
+      args: spec.args,
+      cwd: spec.cwd,
+      env: spec.env,
+      stdin: spec.stdin,
+      abortSignal: context.abort_signal,
+      onSpawn: ({ pid, process_group_id }) => {
+        context.onSpawn?.({ process_pid: pid, process_group_id });
+      },
+      onLog: stdout.onLog,
+    });
+
+    // Emit any final line that arrived without a trailing newline.
+    stdout.flush();
+    warnIfTruncated(spec.runtimeTag, result);
+
+    if (result.aborted) return cancelledResult(result);
+    return finalizeCliResult(spec.buildResult(events, result.exitCode), result);
+  } finally {
+    spec.cleanup?.();
+  }
 }
