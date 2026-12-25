@@ -13,6 +13,7 @@
 import type { Pool } from "@beevibe/core/adapters/postgres";
 import type { HierarchyLevel, SessionStatus, SessionType } from "@beevibe/core";
 import { deriveShortId, formatDurationLabel } from "./format.js";
+import { clampLimit } from "./limits.js";
 
 export interface ActivityEntry {
   id: string;
@@ -66,11 +67,19 @@ ORDER BY COALESCE(s.started_at, s.created_at) DESC
 LIMIT $2
 `;
 
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+
 export async function listActivity(
   pool: Pool,
   ownerId: string,
-  limit = 20,
+  requestedLimit?: number,
 ): Promise<ActivityEntry[]> {
+  // The /activity route used to clamp on this view's behalf, so an
+  // in-process caller could ask for an unbounded page. Clamping here
+  // matches the other three list views and leaves the route doing
+  // nothing but parsing.
+  const limit = clampLimit(requestedLimit, { fallback: DEFAULT_LIMIT, max: MAX_LIMIT });
   const { rows } = await pool.query<ActivityRow>(LIST_SQL, [ownerId, limit]);
   return rows.map((row) => ({
     id: row.id,

@@ -77,6 +77,31 @@ export function requireNullableString(
 }
 
 /**
+ * Read an optional numeric query param, as the list endpoints read
+ * `?limit=`.
+ *
+ * Five handlers in `view.ts` plus `find-repo.ts` each wrote their own
+ * version of the same two-step dance — `typeof req.query.x === "string"
+ * ? Number(req.query.x) : <sentinel>` followed by a `Number.isFinite`
+ * test — and they had settled on three different conventions for a
+ * value that doesn't parse: `/promotion` and `/memory/fact` fall back to
+ * `undefined` and let the view apply its own default, while `/inbox`
+ * and `/activity` substitute a literal and range-check inline.
+ *
+ * This returns `undefined` for absent, non-string and non-finite alike,
+ * which is the shape the view layer already expects — it clamps and
+ * defaults (see `clampLimit`), so a route has no business doing it
+ * twice. A param that arrives twice (`?limit=1&limit=2`) is
+ * `string[]` under Express 5 and reads as absent, same as before.
+ */
+export function queryNumber(req: Request, field: string): number | undefined {
+  const raw = req.query[field];
+  if (typeof raw !== "string") return undefined;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/**
  * Load an entity and gate it on the caller owning it: 404 when it
  * doesn't exist, 403 when it belongs to somebody else.
  *

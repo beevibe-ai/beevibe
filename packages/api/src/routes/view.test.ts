@@ -1125,22 +1125,32 @@ describe("GET /work-product/:id", () => {
 // ── GET /inbox and /activity ─────────────────────────────────────────────
 
 describe("GET /inbox", () => {
-  it("defaults the limit to 50", async () => {
+  // The clamp lives in listInbox, next to the SQL it bounds — see
+  // views/inbox.limits.test.ts, which asserts the LIMIT parameter that
+  // actually reaches Postgres. The route's job is to parse, so that is
+  // what these pin.
+  it("asks for no limit when the caller gave none", async () => {
     await request(makeApp()).get("/inbox");
 
-    expect(vi.mocked(listInbox).mock.calls[0]![2]).toEqual({ limit: 50 });
+    expect(vi.mocked(listInbox).mock.calls[0]![2]).toEqual({ limit: undefined });
   });
 
-  it("honours a limit inside the 1..200 band", async () => {
+  it("forwards a parsed limit", async () => {
     await request(makeApp()).get("/inbox?limit=200");
 
     expect(vi.mocked(listInbox).mock.calls[0]![2]).toEqual({ limit: 200 });
   });
 
-  it.each(["0", "-5", "201", "abc"])("clamps an out-of-band limit %j to 50", async (limit) => {
-    await request(makeApp()).get(`/inbox?limit=${limit}`);
+  it("forwards an out-of-band limit for the view to clamp", async () => {
+    await request(makeApp()).get("/inbox?limit=201");
 
-    expect(vi.mocked(listInbox).mock.calls[0]![2]).toEqual({ limit: 50 });
+    expect(vi.mocked(listInbox).mock.calls[0]![2]).toEqual({ limit: 201 });
+  });
+
+  it("asks for no limit when the value doesn't parse", async () => {
+    await request(makeApp()).get("/inbox?limit=abc");
+
+    expect(vi.mocked(listInbox).mock.calls[0]![2]).toEqual({ limit: undefined });
   });
 
   it("500s when the composer throws", async () => {
@@ -1151,22 +1161,29 @@ describe("GET /inbox", () => {
 });
 
 describe("GET /activity", () => {
-  it("defaults the limit to 20", async () => {
+  // As with /inbox: listActivity clamps now, so the route forwards.
+  it("asks for no limit when the caller gave none", async () => {
     await request(makeApp()).get("/activity");
 
-    expect(vi.mocked(listActivity).mock.calls[0]![2]).toBe(20);
+    expect(vi.mocked(listActivity).mock.calls[0]![2]).toBeUndefined();
   });
 
-  it("honours a limit inside the 1..100 band", async () => {
+  it("forwards a parsed limit", async () => {
     await request(makeApp()).get("/activity?limit=100");
 
     expect(vi.mocked(listActivity).mock.calls[0]![2]).toBe(100);
   });
 
-  it.each(["0", "-1", "101", "abc"])("clamps an out-of-band limit %j to 20", async (limit) => {
-    await request(makeApp()).get(`/activity?limit=${limit}`);
+  it("forwards an out-of-band limit for the view to clamp", async () => {
+    await request(makeApp()).get("/activity?limit=101");
 
-    expect(vi.mocked(listActivity).mock.calls[0]![2]).toBe(20);
+    expect(vi.mocked(listActivity).mock.calls[0]![2]).toBe(101);
+  });
+
+  it("asks for no limit when the value doesn't parse", async () => {
+    await request(makeApp()).get("/activity?limit=abc");
+
+    expect(vi.mocked(listActivity).mock.calls[0]![2]).toBeUndefined();
   });
 
   it("500s when the composer throws", async () => {
