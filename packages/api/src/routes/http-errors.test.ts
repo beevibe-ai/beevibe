@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import {
   invalidBody,
   loadOwned,
+  queryNumber,
   requireNullableString,
   requireParam,
 } from "./http-errors.js";
@@ -29,6 +30,10 @@ function fakeReq(params: Record<string, unknown>): Request {
 
 function fakeBodyReq(body: unknown): Request {
   return { body } as unknown as Request;
+}
+
+function fakeQueryReq(query: Record<string, unknown>): Request {
+  return { query } as unknown as Request;
 }
 
 describe("requireParam", () => {
@@ -217,5 +222,42 @@ describe("requireNullableString", () => {
     expect(res.body).toMatchObject({
       message: "expected { runtime_id: string | null }",
     });
+  });
+});
+
+describe("queryNumber", () => {
+  it("parses a numeric query param", () => {
+    expect(queryNumber(fakeQueryReq({ limit: "25" }), "limit")).toBe(25);
+  });
+
+  it("returns undefined when the param is absent", () => {
+    expect(queryNumber(fakeQueryReq({}), "limit")).toBeUndefined();
+  });
+
+  // The view layer clamps and defaults; a route handing it `undefined`
+  // is how it says "the caller didn't ask".
+  it("returns undefined for a non-numeric value rather than NaN", () => {
+    expect(queryNumber(fakeQueryReq({ limit: "abc" }), "limit")).toBeUndefined();
+  });
+
+  // `Number("")` is 0, not NaN, so a bare `?limit=` reads as 0 and the
+  // view clamps it to 1 — which is what the copies this replaced did.
+  it("reads a bare ?limit= as zero, for the view to clamp", () => {
+    expect(queryNumber(fakeQueryReq({ limit: "" }), "limit")).toBe(0);
+  });
+
+  it("returns undefined for a non-finite value", () => {
+    expect(queryNumber(fakeQueryReq({ limit: "Infinity" }), "limit")).toBeUndefined();
+  });
+
+  // Express 5 hands back string[] for a repeated param. Every copy this
+  // replaced tested `typeof === "string"`, so a repeat read as absent.
+  it("reads a repeated param as absent", () => {
+    expect(queryNumber(fakeQueryReq({ limit: ["1", "2"] }), "limit")).toBeUndefined();
+  });
+
+  it("passes zero and negatives through for the view to clamp", () => {
+    expect(queryNumber(fakeQueryReq({ limit: "0" }), "limit")).toBe(0);
+    expect(queryNumber(fakeQueryReq({ limit: "-5" }), "limit")).toBe(-5);
   });
 });
