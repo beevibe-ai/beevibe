@@ -4,7 +4,8 @@ import {
   MeshCapacityError,
   MeshMaxRoundsError,
 } from "../mesh/types.js";
-import { toolError, toolErrorFromThrown } from "./errors.js";
+import { guardToolErrors, toolError, toolErrorFromThrown } from "./errors.js";
+import type { AgentTool } from "./types.js";
 
 describe("toolError", () => {
   it("puts the code in `error` and the human text in `message`", () => {
@@ -71,5 +72,86 @@ describe("toolErrorFromThrown", () => {
     // carry a `code` too, and must not be reported as a mesh code.
     const pgLike = Object.assign(new Error("duplicate key"), { code: "23505" });
     expect(toolErrorFromThrown(pgLike).content).toEqual({ error: "duplicate key" });
+  });
+});
+
+describe("guardToolErrors", () => {
+  const ok: AgentTool = {
+    name: "ok_tool",
+    description: "",
+    schema: {},
+    handler: async (input) => ({ content: { echoed: input.x } }),
+  };
+
+  it("passes a successful result through untouched", async () => {
+    const guarded = guardToolErrors(ok);
+    expect(await guarded.handler({ x: 1 })).toEqual({ content: { echoed: 1 } });
+  });
+
+  it("keeps name, description and schema", () => {
+    const guarded = guardToolErrors(ok);
+    expect(guarded.name).toBe("ok_tool");
+    expect(guarded.schema).toBe(ok.schema);
+  });
+
+  it("envelopes a thrown Error instead of letting it escape", async () => {
+    const guarded = guardToolErrors({
+      ...ok,
+      handler: async () => {
+        throw new Error("boom");
+      },
+    });
+    expect(await guarded.handler({})).toEqual({
+      content: { error: "boom" },
+      isError: true,
+    });
+  });
+
+  it("preserves a CodedMeshError's code and meta via the default mapper", async () => {
+    const guarded = guardToolErrors({
+      ...ok,
+      handler: async () => {
+        throw new MeshCapacityError("at capacity", {
+          agentId: "a1",
+          running: 3,
+          cap: 3,
+        });
+      },
+    });
+    const result = await guarded.handler({});
+    expect(result.isError).toBe(true);
+    expect(result.content.error).toBe("MESH_CAPACITY_EXCEEDED");
+    expect(result.content.cap).toBe(3);
+    expect(result.content.agentId).toBe("a1");
+  });
+
+  it("uses a supplied mapper in place of the default", async () => {
+    const guarded = guardToolErrors(
+      {
+        ...ok,
+        handler: async () => {
+          throw new Error("nope");
+        },
+      },
+      () => toolError("custom_code", "mapped"),
+    );
+    expect(await guarded.handler({})).toEqual({
+      content: { error: "custom_code", message: "mapped" },
+      isError: true,
+    });
+  });
+
+  // An unguarded handler would reject the promise, which escapes into the
+  // MCP transport as a protocol-level failure rather than a tool result
+  // the calling agent can read and branch on.
+  it("catches a rejection, not just a synchronous throw", async () => {
+    const guarded = guardToolErrors({
+      ...ok,
+      handler: () => Promise.reject(new Error("async boom")),
+    });
+    expect(await guarded.handler({})).toEqual({
+      content: { error: "async boom" },
+      isError: true,
+    });
   });
 });

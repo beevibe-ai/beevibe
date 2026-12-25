@@ -18,7 +18,7 @@
  */
 
 import { CodedMeshError } from "../mesh/types.js";
-import type { AgentToolResult } from "./types.js";
+import type { AgentTool, AgentToolResult } from "./types.js";
 
 /**
  * A named failure: `code` is the stable identifier the agent branches
@@ -57,5 +57,36 @@ export function toolErrorFromThrown(
       ...extra,
     },
     isError: true,
+  };
+}
+
+/**
+ * Wrap a tool's handler so anything it throws becomes an error envelope
+ * instead of escaping into the MCP transport.
+ *
+ * Every handler in `hierarchy.ts` and `mesh.ts` — 21 of them — had its
+ * whole body inside a byte-identical
+ * `try { … } catch (err) { return toolErrorFromThrown(err); }`, and
+ * `watch.ts` had the same shape over its own `caughtError` mapper. The
+ * try/catch is not what varies between tools; the mapper is, so that is
+ * the parameter.
+ *
+ * Applied at the array-building site rather than inside each tool
+ * factory: a tool that is never wrapped is then a visible omission at
+ * one place, not a missing try/catch buried in a 100-line factory.
+ */
+export function guardToolErrors(
+  tool: AgentTool,
+  onThrow: (err: unknown) => AgentToolResult = toolErrorFromThrown,
+): AgentTool {
+  return {
+    ...tool,
+    handler: async (input) => {
+      try {
+        return await tool.handler(input);
+      } catch (err) {
+        return onThrow(err);
+      }
+    },
   };
 }
