@@ -100,4 +100,87 @@ describe("api config", () => {
     expect(isWellFormedUserKey("not_a_key")).toBe(false);
     expect(isWellFormedUserKey("bv_a_agentKey1234567890")).toBe(false);
   });
+
+  it("isWellFormedUserKey trims before matching", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BV_API_URL", "http://localhost:3002");
+    vi.resetModules();
+    const { isWellFormedUserKey } = await loadConfig();
+    expect(isWellFormedUserKey("  bv_u_abcdefghijklmnop  ")).toBe(true);
+  });
+
+  it("getUserKey() treats an empty stored value as signed out", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BV_API_URL", "http://localhost:3002");
+    vi.resetModules();
+    const { getUserKey } = await loadConfig();
+    window.localStorage.setItem("bv:user_key", "");
+    expect(getUserKey()).toBeNull();
+  });
+});
+
+// The SSE bus closes and reopens its EventSource off these notifications —
+// a missed one leaves the stream carrying a stale token.
+describe("user-key change notifications", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_BV_API_URL", "http://localhost:3002");
+    vi.resetModules();
+  });
+
+  it("notifies subscribers on sign-in and sign-out", async () => {
+    const { setUserKey, clearUserKey, subscribeToUserKey } = await loadConfig();
+    const seen: string[] = [];
+    subscribeToUserKey(() => seen.push("fired"));
+
+    setUserKey("bv_u_abcdefghijklmnop");
+    clearUserKey();
+
+    expect(seen).toEqual(["fired", "fired"]);
+  });
+
+  it("notifies every subscriber", async () => {
+    const { setUserKey, subscribeToUserKey } = await loadConfig();
+    const a = vi.fn();
+    const b = vi.fn();
+    subscribeToUserKey(a);
+    subscribeToUserKey(b);
+
+    setUserKey("bv_u_abcdefghijklmnop");
+
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(b).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops notifying after unsubscribe", async () => {
+    const { setUserKey, subscribeToUserKey } = await loadConfig();
+    const cb = vi.fn();
+    const unsubscribe = subscribeToUserKey(cb);
+
+    setUserKey("bv_u_abcdefghijklmnop");
+    expect(cb).toHaveBeenCalledTimes(1);
+
+    unsubscribe();
+    setUserKey("bv_u_qrstuvwxyz123456");
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it("isolates a throwing subscriber so the rest still run", async () => {
+    const { setUserKey, subscribeToUserKey } = await loadConfig();
+    const after = vi.fn();
+    subscribeToUserKey(() => {
+      throw new Error("subscriber blew up");
+    });
+    subscribeToUserKey(after);
+
+    expect(() => setUserKey("bv_u_abcdefghijklmnop")).not.toThrow();
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+
+  it("is a no-op to unsubscribe twice", async () => {
+    const { subscribeToUserKey, setUserKey } = await loadConfig();
+    const cb = vi.fn();
+    const unsubscribe = subscribeToUserKey(cb);
+    unsubscribe();
+    expect(() => unsubscribe()).not.toThrow();
+    setUserKey("bv_u_abcdefghijklmnop");
+    expect(cb).not.toHaveBeenCalled();
+  });
 });
