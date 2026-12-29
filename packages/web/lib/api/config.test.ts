@@ -30,8 +30,13 @@ async function loadConfig() {
 }
 
 describe("api config", () => {
+  // Absent, not empty: `undefined` is the only input that exercises the
+  // `?.` short-circuit in `process.env.NEXT_PUBLIC_BV_API_URL?.trim()`.
+  // Stubbing "" here instead made this a byte-for-byte duplicate of
+  // "returns null for a whitespace-only value" below — both reached the
+  // same post-trim falsy branch and neither covered an unset var.
   it("treats missing NEXT_PUBLIC_BV_API_URL as not configured", async () => {
-    vi.stubEnv("NEXT_PUBLIC_BV_API_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_BV_API_URL", undefined);
     vi.resetModules();
     const { apiBaseUrl, isApiConfigured } = await loadConfig();
     expect(apiBaseUrl).toBeNull();
