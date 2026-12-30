@@ -101,6 +101,36 @@ export function usePanZoom(opts: PanZoomOptions = {}): PanZoomController {
     };
   }, []);
 
+  /**
+   * Scale by `factor` while holding the container-space point (cx, cy)
+   * fixed — the one piece of real math in this hook, and the only part
+   * the wheel handler and the zoom buttons ever disagreed about.
+   *
+   * The world-space point under (cx, cy) must land back under (cx, cy)
+   * after the scale changes: worldX = (cx - x) / scale, so the new
+   * offset is cx - worldX * newScale.
+   *
+   * No-ops once the scale is clamped at either end, so a pinned zoom
+   * doesn't keep marking the canvas as interacting (which would hold
+   * `will-change: transform` on forever).
+   */
+  const zoomAround = useCallback(
+    (cx: number, cy: number, factor: number) => {
+      const cur = transformRef.current;
+      const next = clamp(cur.scale * factor, minScale, maxScale);
+      if (next === cur.scale) return;
+      const worldX = (cx - cur.x) / cur.scale;
+      const worldY = (cy - cur.y) / cur.scale;
+      setTransform({
+        x: cx - worldX * next,
+        y: cy - worldY * next,
+        scale: next,
+      });
+      markInteracting();
+    },
+    [minScale, maxScale, markInteracting],
+  );
+
   // ── Wheel: zoom around cursor ──────────────────────────────────────
   useEffect(() => {
     const el = containerRef.current;
@@ -112,32 +142,16 @@ export function usePanZoom(opts: PanZoomOptions = {}): PanZoomController {
       // never accidentally scroll the page.
       e.preventDefault();
       const rect = el.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-
-      const cur = transformRef.current;
       // Smaller per-tick step keeps zoom feeling smooth on trackpads
       // (which fire wheel events at 60Hz with small deltaY values).
       const factor = Math.exp(-e.deltaY * 0.0015);
-      const next = clamp(cur.scale * factor, minScale, maxScale);
-      if (next === cur.scale) return;
-
-      // Anchor zoom on the cursor: the world-space point under the
-      // cursor should stay under the cursor after the scale changes.
-      // worldX = (cx - x) / scale ⇒ newX = cx - worldX * newScale.
-      const worldX = (cx - cur.x) / cur.scale;
-      const worldY = (cy - cur.y) / cur.scale;
-      setTransform({
-        x: cx - worldX * next,
-        y: cy - worldY * next,
-        scale: next,
-      });
-      markInteracting();
+      // Anchor on the cursor, so the point under it stays put.
+      zoomAround(e.clientX - rect.left, e.clientY - rect.top, factor);
     };
 
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [minScale, maxScale, markInteracting]);
+  }, [zoomAround]);
 
   // ── Pointer drag: pan ──────────────────────────────────────────────
   useEffect(() => {
@@ -213,21 +227,9 @@ export function usePanZoom(opts: PanZoomOptions = {}): PanZoomController {
       const rect = el.getBoundingClientRect();
       // Centered anchor for button-driven zoom — feels intentional
       // since there's no cursor to anchor against.
-      const cx = rect.width / 2;
-      const cy = rect.height / 2;
-      const cur = transformRef.current;
-      const next = clamp(cur.scale * factor, minScale, maxScale);
-      if (next === cur.scale) return;
-      const worldX = (cx - cur.x) / cur.scale;
-      const worldY = (cy - cur.y) / cur.scale;
-      setTransform({
-        x: cx - worldX * next,
-        y: cy - worldY * next,
-        scale: next,
-      });
-      markInteracting();
+      zoomAround(rect.width / 2, rect.height / 2, factor);
     },
-    [minScale, maxScale, markInteracting],
+    [zoomAround],
   );
 
   return {

@@ -6,7 +6,7 @@
  * the page renders in one round-trip.
  */
 
-import type { Pool } from "@beevibe/core/adapters/postgres";
+import type { Pool, TaskRow } from "@beevibe/core/adapters/postgres";
 import type { Lifecycle } from "./tasks-grouping.js";
 import {
   TASK_STATUSES_BY_LIFECYCLE,
@@ -54,24 +54,23 @@ export interface TaskListFilter {
   bypassOwnerScope?: true;
 }
 
-interface TaskListRow {
-  // task.*
-  id: string;
-  title: string;
-  description: string | null;
+/**
+ * Row shape for both task queries below. Each one does `SELECT t.*`, so the
+ * `task.*` half is exactly core's `TaskRow` — extending it keeps the two in
+ * step automatically. Restating the 16 columns by hand (as this did) meant a
+ * new column reached the row at runtime but not the type, and a retyped one
+ * drifted silently in the direction that type-checks.
+ *
+ * The three enum columns are narrowed from `TaskRow`'s `string`: the repo
+ * layer keeps them wide because it parses them, whereas these views read
+ * straight out of `task`, whose CHECK constraints already guarantee the
+ * domain. The rest of the interface is the JOIN/aggregate half, which has no
+ * counterpart in `TaskRow`.
+ */
+interface TaskListRow extends Omit<TaskRow, "status" | "priority" | "creator_type"> {
   status: TaskStatus;
   priority: TaskPriority;
-  assignee_id: string | null;
-  creator_id: string;
   creator_type: CreatorType;
-  parent_task_id: string | null;
-  result_summary: string | null;
-  blocker_agent_id: string | null;
-  blocker_reason: string | null;
-  repo_url: string | null;
-  next_dispatch_context: Record<string, unknown> | null;
-  created_at: Date;
-  updated_at: Date;
   // joins
   assignee_name: string | null;
   assignee_hier: HierarchyLevel | null;
