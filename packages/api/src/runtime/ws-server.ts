@@ -17,6 +17,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import type { LookupApiKeyDeps } from "@beevibe/core/auth";
 import { lookupApiKey } from "@beevibe/core/auth";
 import type { RuntimeRepository, SessionRepository } from "@beevibe/core";
+import { parseBearerToken } from "../auth/middleware.js";
 import type { DaemonClient, DaemonHub, DaemonPushPayload } from "./hub.js";
 
 export const RUNTIME_WS_PATH = "/runtime/ws";
@@ -43,7 +44,6 @@ interface DaemonWsClient extends DaemonClient {
   alive: boolean;
 }
 
-const BEARER_PATTERN = /^Bearer\s+(.+)$/;
 const DEFAULT_PING_INTERVAL_MS = 30_000;
 // Cap on pending sessions replayed per WS upgrade. A misconfigured
 // runtime with a queue of thousands of stuck rows shouldn't fan out a
@@ -96,11 +96,10 @@ export class RuntimeWsServer {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (url.pathname !== RUNTIME_WS_PATH) return; // not ours; let other handlers pick it up
 
-    const auth = req.headers.authorization;
-    const match = auth ? BEARER_PATTERN.exec(auth) : null;
-    if (!match) return abort(socket, 401, "missing_bearer");
+    const token = parseBearerToken(req.headers.authorization);
+    if (token === null) return abort(socket, 401, "missing_bearer");
 
-    const caller = await lookupApiKey(this.options.authDeps, (match[1] ?? "").trim());
+    const caller = await lookupApiKey(this.options.authDeps, token);
     if (!caller || caller.source !== "daemon") {
       return abort(socket, 401, "invalid_token");
     }

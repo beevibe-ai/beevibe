@@ -14,6 +14,30 @@ declare global {
 const BEARER_PATTERN = /^Bearer\s+(.+)$/;
 
 /**
+ * Extract the token from an `Authorization: Bearer <token>` header.
+ *
+ * Returns `null` only when the header is absent or not of `Bearer <token>`
+ * shape; a header that matches but carries nothing but whitespace yields
+ * `""`, which `lookupApiKey` then rejects as an unknown token. That split
+ * matters to callers that report the two cases differently — the middleware
+ * below answers `malformed_authorization` for the former and
+ * `invalid_token` for the latter — so this deliberately does not fold an
+ * empty token into `null`.
+ *
+ * Shared with the WebSocket upgrade handler in `runtime/ws-server.ts`, which
+ * had its own copy of the pattern and of this `(match[1] ?? "").trim()`
+ * dance. Both transports gate on the same header, so they must agree on how
+ * it is parsed: a tightening applied to one copy and not the other would let
+ * a token in over one transport that the other turned away.
+ */
+export function parseBearerToken(header: string | undefined): string | null {
+  if (!header) return null;
+  const match = BEARER_PATTERN.exec(header);
+  if (!match) return null;
+  return (match[1] ?? "").trim();
+}
+
+/**
  * Express middleware that resolves the `Authorization: Bearer <token>` header
  * to a `ResolvedCaller` via M4's `lookupApiKey`, attaching it to `req.caller`.
  *
@@ -36,8 +60,8 @@ export function createAuthMiddleware(deps: LookupApiKeyDeps): RequestHandler {
       return;
     }
 
-    const match = BEARER_PATTERN.exec(auth);
-    if (!match) {
+    const token = parseBearerToken(auth);
+    if (token === null) {
       res.status(401).json({
         error: "malformed_authorization",
         message: "Expected: Authorization: Bearer <token>",
@@ -45,7 +69,6 @@ export function createAuthMiddleware(deps: LookupApiKeyDeps): RequestHandler {
       return;
     }
 
-    const token = (match[1] ?? "").trim();
     const caller = await lookupApiKey(deps, token);
     if (!caller) {
       res.status(401).json({
