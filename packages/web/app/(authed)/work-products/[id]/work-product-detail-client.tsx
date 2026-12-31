@@ -2,16 +2,12 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  ChevronRight,
-  ExternalLink,
-  FileText,
-} from "lucide-react";
+import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
 import { api, type WorkProductDetail } from "@/lib/api/client";
 import { isApiConfigured } from "@/lib/api/config";
 import { queryKeys } from "@/lib/hooks/keys";
 import { DetailGate } from "@/components/detail/detail-gate";
+import { TaskBreadcrumbs } from "@/components/detail/task-breadcrumbs";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/skeleton";
 import { ChatMarkdown } from "@/components/chat/markdown";
@@ -31,7 +27,7 @@ export function WorkProductDetailClient({ workProductId }: { workProductId: stri
     <DetailGate
       // The breadcrumb names the parent task, so it can only be drawn once
       // the row is in hand — the pre-data states render without one.
-      nav={query.data ? <Breadcrumbs wp={query.data} /> : undefined}
+      nav={query.data ? <WorkProductBreadcrumbs wp={query.data} /> : undefined}
       icon={FileText}
       noun="work product"
       id={workProductId}
@@ -48,22 +44,13 @@ export function WorkProductDetailClient({ workProductId }: { workProductId: stri
   );
 }
 
-function Breadcrumbs({ wp }: { wp: WorkProductDetail }) {
+function WorkProductBreadcrumbs({ wp }: { wp: WorkProductDetail }) {
   return (
-    <nav className="flex items-center gap-1.5 text-xs text-muted-foreground mb-4" aria-label="Breadcrumb">
-      <Link href="/tasks" className="hover:text-foreground transition-colors">
-        Tasks
-      </Link>
-      <ChevronRight className="h-3 w-3" />
-      <Link
-        href={`/tasks/${wp.task_id}`}
-        className="hover:text-foreground transition-colors max-w-[18rem] truncate"
-      >
-        {wp.task_title}
-      </Link>
-      <ChevronRight className="h-3 w-3" />
-      <span className="text-foreground/80 truncate max-w-[14rem]">{wp.title}</span>
-    </nav>
+    <TaskBreadcrumbs
+      taskId={wp.task_id}
+      taskTitle={wp.task_title}
+      leaf={<span className="text-foreground/80 truncate max-w-[14rem]">{wp.title}</span>}
+    />
   );
 }
 
