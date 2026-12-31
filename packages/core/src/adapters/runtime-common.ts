@@ -1,5 +1,10 @@
 import { tmpdir } from "node:os";
-import type { RuntimeContext, RuntimeHealth, RuntimeResult } from "../ports/runtime.js";
+import type {
+  RuntimeContext,
+  RuntimeHealth,
+  RuntimeResult,
+  RuntimeStep,
+} from "../ports/runtime.js";
 import { type CliProcessResult, runCliProcess } from "./claude-code/spawn.js";
 
 /**
@@ -207,4 +212,99 @@ export function finalizeCliResult(
     exit_code: result.exitCode,
     ...(stderrTail ? { stderr: stderrTail } : {}),
   };
+}
+
+/**
+ * Everything {@link runCliStream} needs that differs between the runtimes.
+ *
+ * `Event` is the provider's own parsed stdout line — a `StreamJsonMessage`,
+ * a `CodexEvent`, an `OpenCodeEvent`. The three parsers are genuinely
+ * different and stay in each adapter; this is only the plumbing around them.
+ */
+export interface CliStreamOptions<Event> {
+  /** CLI binary, already defaulted by the adapter. */
+  command: string;
+  args: string[];
+  cwd: string;
+  env?: Record<string, string | undefined>;
+  /** Piped to the child's stdin. Claude Code passes the intent this way. */
+  stdin?: string;
+  /** Prefix for the stdout-truncation warning, e.g. `"CodexRuntime"`. */
+  runtimeTag: string;
+  /** Read for `onStep`, `onSpawn` and `abort_signal`. */
+  context: RuntimeContext;
+  parseLine: (line: string) => Event | null;
+  extractSteps: (event: Event) => RuntimeStep[];
+  /**
+   * Build the result from every event parsed off the stream. Called after
+   * the process settles and only when it was not aborted, so a runtime that
+   * reads a side-channel file (codex's `--output-last-message`) can do it
+   * here and still see a settled process.
+   */
+  finish: (
+    events: Event[],
+    exitCode: number | null,
+  ) => Omit<RuntimeResult, "process_pid" | "process_group_id">;
+  /** Runs instead of `finish` when the caller aborted — codex deletes its last-message file. */
+  onAborted?: () => void;
+}
+
+/**
+ * Spawn a CLI runtime, stream its NDJSON stdout, and settle it into a
+ * `RuntimeResult`.
+ *
+ * All three CLI adapters had this same tail written out: accumulate parsed
+ * events in an array while forwarding each one's `RuntimeStep`s to
+ * `context.onStep`, spawn through `runCliProcess` with the identical
+ * `onSpawn` shim, flush the line reader, warn on truncation, return
+ * `cancelledResult` on abort, and otherwise hand the events to a parser and
+ * merge in the process metadata. Only the four provider-specific pieces —
+ * argv, the line parser, the step extractor and the final parse — actually
+ * differed, and those arrive as {@link CliStreamOptions}.
+ *
+ * The ordering here is load-bearing and matches what the adapters did: steps
+ * are emitted during streaming rather than after, `flush` runs before the
+ * result is read so a stream with no trailing newline still yields its last
+ * event, and the abort check precedes `finish` so a cancelled run is never
+ * reported as a failure.
+ */
+export async function runCliStream<Event>(
+  opts: CliStreamOptions<Event>,
+): Promise<RuntimeResult> {
+  const events: Event[] = [];
+  const handleLine = (line: string): void => {
+    const event = opts.parseLine(line);
+    if (!event) return;
+    events.push(event);
+    if (!opts.context.onStep) return;
+    for (const step of opts.extractSteps(event)) {
+      opts.context.onStep(step);
+    }
+  };
+  const stdout = createStdoutLineReader(handleLine);
+
+  const result = await runCliProcess({
+    command: opts.command,
+    args: opts.args,
+    cwd: opts.cwd,
+    env: opts.env,
+    stdin: opts.stdin,
+    abortSignal: opts.context.abort_signal,
+    onSpawn: ({ pid, process_group_id }) => {
+      opts.context.onSpawn?.({ process_pid: pid, process_group_id });
+    },
+    onLog: stdout.onLog,
+  });
+
+  // Flush any final partial line (a stream that ended without a trailing \n).
+  stdout.flush();
+
+  warnIfTruncated(opts.runtimeTag, result);
+
+  if (result.aborted) {
+    opts.onAborted?.();
+    return cancelledResult(result);
+  }
+
+  return finalizeCliResult(opts.finish(events, result.exitCode), result);
 }
