@@ -9,7 +9,7 @@ vi.mock("@/lib/api/config", () => ({
   },
 }));
 
-import { DetailGate } from "./detail-gate";
+import { DetailGate, PanelGate } from "./detail-gate";
 
 interface Row {
   name: string;
@@ -88,5 +88,79 @@ describe("DetailGate", () => {
     renderGate({ data: undefined, isLoading: true, isError: false }, nav).unmount();
     renderGate({ data: undefined, isLoading: false, isError: true }, nav);
     expect(screen.getByText("Back")).toBeInTheDocument();
+  });
+});
+
+function renderPanelGate(query: {
+  data: Row | undefined;
+  isLoading: boolean;
+  isError: boolean;
+}) {
+  return render(
+    <PanelGate
+      noun="agent"
+      id="ag_7"
+      query={query}
+      skeleton={<div data-testid="skeleton" />}
+    >
+      {(row) => <div data-testid="body">{row.name}</div>}
+    </PanelGate>,
+  );
+}
+
+// PanelGate exists so the peek panels stop hand-rolling the branch chain.
+// What matters is that it resolves the same four states in the same order
+// and renders the same copy as the page gate — the padding is the only
+// thing it is allowed to differ on.
+describe("PanelGate", () => {
+  beforeEach(() => {
+    apiState.isApiConfigured = true;
+  });
+
+  it("renders the body once the row is in hand", () => {
+    renderPanelGate({ data: { name: "Scout" }, isLoading: false, isError: false });
+    expect(screen.getByTestId("body")).toHaveTextContent("Scout");
+    expect(screen.queryByTestId("skeleton")).toBeNull();
+  });
+
+  it("renders the skeleton while loading, never the body", () => {
+    renderPanelGate({ data: undefined, isLoading: true, isError: false });
+    expect(screen.getByTestId("skeleton")).toBeInTheDocument();
+    expect(screen.queryByTestId("body")).toBeNull();
+  });
+
+  it("reports an unconfigured API before it reports a failed fetch", () => {
+    apiState.isApiConfigured = false;
+    renderPanelGate({ data: undefined, isLoading: false, isError: true });
+    expect(screen.getByText("API not configured")).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
+  });
+
+  it("treats settled-but-empty as a failed fetch", () => {
+    renderPanelGate({ data: undefined, isLoading: false, isError: false });
+    expect(screen.getByText("Couldn't load agent")).toBeInTheDocument();
+    expect(screen.queryByTestId("body")).toBeNull();
+  });
+
+  // The drift this component was extracted to end: both panels had dropped
+  // "and run the API server" from one message and "Check the API server
+  // logs" from the other. Pin both to the page wording.
+  it("renders the same copy as the page gate", () => {
+    apiState.isApiConfigured = false;
+    const unconfigured = renderPanelGate({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+    });
+    expect(
+      screen.getByText(/Set NEXT_PUBLIC_BV_API_URL and run the API server to load this agent\./),
+    ).toBeInTheDocument();
+    unconfigured.unmount();
+
+    apiState.isApiConfigured = true;
+    renderPanelGate({ data: undefined, isLoading: false, isError: true });
+    expect(
+      screen.getByText(/Agent ag_7 could not be fetched\. Check the API server logs\./),
+    ).toBeInTheDocument();
   });
 });
