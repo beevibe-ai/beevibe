@@ -225,6 +225,54 @@ describe("chainToMessages", () => {
     expect(out[3]?.content).toBe("Both done; running tests.");
   });
 
+  /**
+   * A failed turn renders through `failureMessageFor` and short-circuits
+   * the summary branch below it — so a failed session that nonetheless
+   * carries a result_summary still shows the failure, not the summary.
+   */
+  it("renders a failed turn through failureMessageFor", () => {
+    const s = makeSession({
+      id: "sess_fail",
+      intent: "ship it",
+      status: "failed",
+      error: "permission denied writing workspace",
+    });
+    const out = chainToMessages({ head_id: s.id, sessions: [s] });
+    expect(out.map((m) => m.role)).toEqual(["user", "agent"]);
+    expect(out[1]?.content).toBe("permission denied writing workspace");
+    expect(out[1]?.session_id).toBe("sess_fail");
+  });
+
+  it("prefers the failure message over a result_summary on a failed turn", () => {
+    const s = makeSession({
+      id: "sess_fail2",
+      status: "failed",
+      error: "disk full",
+      result_summary: "partially done",
+    });
+    const out = chainToMessages({ head_id: s.id, sessions: [s] });
+    expect(out).toHaveLength(2);
+    expect(out[1]?.content).toBe("disk full");
+  });
+
+  it("falls back to the daemon-log pointer for a failed turn with no detail", () => {
+    const s = makeSession({ id: "sess_fail3", status: "failed" });
+    const out = chainToMessages({ head_id: s.id, sessions: [s] });
+    expect(out[1]?.content).toContain("beevibe-daemon start");
+  });
+
+  it("emits a failure bubble for a failed system-wake turn", () => {
+    const s = makeSession({
+      id: "sess_wake_fail",
+      intent: "<system-wake>\n1 tasks completed\nDecide next steps.\n</system-wake>",
+      status: "failed",
+      error: "runtime gone",
+    });
+    const out = chainToMessages({ head_id: s.id, sessions: [s] });
+    expect(out.map((m) => m.role)).toEqual(["system", "agent"]);
+    expect(out[1]?.content).toBe("runtime gone");
+  });
+
   it("preserves a 'Wake reason:' prefix in the system message", () => {
     const s = makeSession({
       id: "sess_wake",
